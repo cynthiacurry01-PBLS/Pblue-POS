@@ -1,0 +1,195 @@
+/* Order Details page (cashier_vieworder.php)
+   Everything is prefixed od- so it cannot clash with the other cashier pages.
+   Shared pieces reused from cashier-tables.css: .cc-body, .cc-confirm*, .cc-btn-ghost, .cc-btn-danger */
+
+.od-page {
+  --od-orange: #f08a2e;
+  --od-ink: #111;
+  --od-muted: #555;
+  --od-line: #333;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-left: 2rem;
+  padding-right: 2rem;
+  padding-bottom: 2rem;
+  box-sizing: border-box;
+  min-height: 0; /* the script in the page fills the space under the top bar */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;   /* children fill the full width, never shrink to the middle */
+  justify-content: flex-start;
+  color: var(--od-ink);
+}
+.od-page > * { align-self: stretch; }
+
+/* ---------- Top bar: Back button replaces the cashier profile button ---------- */
+.od-bar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.od-bar__arrow {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scaleX(-1); /* the shared chevron points right; flip it */
+}
+.od-bar__label { font-size: 1.25rem; font-weight: 500; }
+.od-bar__back:hover .od-bar__label { text-decoration: underline; }
+
+.od-title {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  margin: 1.5rem 0 1.5rem;
+}
+
+/* ---------- Table code + status ---------- */
+.od-ident {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.od-type {
+  margin-left: auto;
+  padding: .35rem 1.1rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  background: #c9f7d3;
+  color: #17803a;
+}
+.od-ident__table {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  margin: 0;
+}
+.od-status {
+  padding: .25rem 1.4rem;
+  border-radius: 999px;
+  font-size: .95rem;
+}
+.od-status--pending   { background: #fff7b0; color: #c9a300; }
+.od-status--completed { background: #c9f7d3; color: #17803a; }
+.od-status--cancelled { background: #fcd5d5; color: #b42318; }
+
+/* ---------- Product list with dotted leaders ---------- */
+.od-lines { list-style: none; margin: 0; padding: 0; }
+.od-lines__head,
+.od-line {
+  display: grid;
+  grid-template-columns: 1fr 7rem 8rem;
+  align-items: center;
+  column-gap: 1rem;
+}
+.od-lines__head {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding-bottom: .5rem;
+}
+.od-line { padding: .55rem 0; font-size: 1rem; }
+.od-line__name {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-width: 0;
+  text-transform: uppercase;
+}
+.od-line__name::after,
+.od-sum__row dt::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed var(--od-line);
+}
+.od-line__name span { white-space: nowrap; }
+.od-num { text-align: right; font-variant-numeric: tabular-nums; }
+.od-lines__head .od-num:first-of-type { text-align: left; }
+
+/* ---------- Order summary ---------- */
+.od-sum { margin: 1.5rem 0 0; }
+.od-sum__title { font-size: 1.1rem; font-weight: 700; margin: 0 0 .5rem; }
+.od-sum__row {
+  display: grid;
+  grid-template-columns: 1fr 9rem;
+  column-gap: 1rem;
+  margin: 0;
+  padding: .3rem 0;
+}
+.od-sum__row dt { display: flex; align-items: center; gap: .9rem; font-weight: 400; }
+.od-sum__row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.od-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.75rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--od-ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+/* ---------- Action buttons ---------- */
+.od-actions {
+  width: 100%;
+  margin-top: auto;   /* pushes the buttons to the bottom, full width */
+  padding-top: 3rem;
+  padding-bottom: .25rem;
+  position: sticky;   /* if the order is long, the buttons stay visible while the list scrolls */
+  bottom: 0;
+  background: #fff;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+}
+.od-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: .6rem 1rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--od-ink);
+  text-decoration: none;
+  background: #fff;
+  border: 2px solid var(--od-orange);
+  border-radius: 14px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, .25);
+  cursor: pointer;
+}
+.od-btn:hover { background: #fff4ea; }
+.od-btn:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+.od-btn[aria-disabled="true"],
+.od-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.od-confirm-form { display: contents; }
+
+/* ---------- Tablet / phone ---------- */
+@media (max-width: 720px) {
+  .od-page { padding: 1rem; }
+  .od-title { font-size: 1.5rem; }
+  .od-lines__head,
+  .od-line { grid-template-columns: 1fr 4.5rem 6rem; column-gap: .5rem; }
+  .od-sum__row { grid-template-columns: 1fr 7rem; }
+  .od-actions { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Print Subtotal (frontend stand-in: prints this page) ---------- */
+@media print {
+  .cc-bar, .od-actions, dialog { display: none !important; }
+  .od-page { padding: 0; min-height: 0; }
+  .od-btn { box-shadow: none; }
+}

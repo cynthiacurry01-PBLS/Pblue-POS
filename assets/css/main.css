@@ -65,6 +65,13 @@ img {
   max-width: 100%;
 }
 
+/* Bigger date/time in the top bar (used by every cashier page) */
+.cc-bar .cc-bar__clock,
+.cc-bar .cc-bar__clock p {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
 *:focus,
 select:focus,
 .custom-select:focus,
