@@ -1,195 +1,304 @@
-/* Order Details page (cashier_vieworder.php)
-   Everything is prefixed od- so it cannot clash with the other cashier pages.
-   Shared pieces reused from cashier-tables.css: .cc-body, .cc-confirm*, .cc-btn-ghost, .cc-btn-danger */
+/* =========================================================
+   assets/css/cashier-orderdetails.css
+   Order Details page only (cashier_vieworder.php).
+   Everything is scoped to .od (or .od-body) so it cannot leak
+   into other pages. Load it AFTER main.css.
+   ========================================================= */
 
-.od-page {
-  --od-orange: #f08a2e;
-  --od-ink: #111;
-  --od-muted: #555;
-  --od-line: #333;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding-left: 2rem;
-  padding-right: 2rem;
-  padding-bottom: 2rem;
-  box-sizing: border-box;
-  min-height: 0; /* the script in the page fills the space under the top bar */
+.od-body { margin: 0; }
+
+.od {
+  --od-orange: #F26A1B;        /* borders (3:1 on white) */
+  --od-orange-soft: #FFF3EB;
+  --od-ink: #111111;
+  --od-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --od-pad: 68px;              /* side space; content is 1024px wide on a 1160px screen */
+
   display: flex;
   flex-direction: column;
-  align-items: stretch;   /* children fill the full width, never shrink to the middle */
-  justify-content: flex-start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #fff;
   color: var(--od-ink);
+  font-family: var(--od-font);
+  font-size: 15px;
+  line-height: 1.4;
 }
-.od-page > * { align-self: stretch; }
+.od, .od *, .od *::before, .od *::after { box-sizing: border-box; }
 
-/* ---------- Top bar: Back button replaces the cashier profile button ---------- */
-.od-bar__back {
+.od p, .od h1, .od h2, .od dl, .od dd, .od dt { margin: 0; font-family: var(--od-font); color: var(--od-ink); }
+
+.od-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* main.css removes every outline with !important, so this is more specific */
+.od :focus-visible { outline: 3px solid #111 !important; outline-offset: 3px; }
+
+/* ---------- Top bar (white, stays in view; shadow appears only once rows slide under it) ---------- */
+.od-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 16px;
+  min-height: 60px;
+  padding: 8px 32px 8px 16px;
+  background: #fff;
+}
+.od-top.is-shadow { box-shadow: 0 2px 10px rgba(0, 0, 0, .10); }
+
+/* Logo: shows only the round emblem, cropped from the full logo PNG.
+   (299x361 emblem inside the 970x470 image.) */
+.od-top__logo {
+  --h: 52px;
+  position: relative;
+  display: block;
+  width: calc(var(--h) * 299 / 361);
+  height: var(--h);
+  overflow: hidden;
+}
+.od-top__logo img {
+  position: absolute;
+  top: calc(var(--h) * -54 / 361);
+  left: calc(var(--h) * -60 / 361);
+  width: calc(var(--h) * 970 / 361);
+  max-width: none;
+  height: auto;
+}
+
+.od .od-back,
+.od .od-back:hover {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
-  color: inherit;
+  gap: 6px;
+  justify-self: start;
+  padding: 6px 10px 6px 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--od-ink);
   text-decoration: none;
+  border-radius: 10px;
 }
-.od-bar__arrow {
-  width: 1.75rem;
-  height: 1.75rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transform: scaleX(-1); /* the shared chevron points right; flip it */
-}
-.od-bar__label { font-size: 1.25rem; font-weight: 500; }
-.od-bar__back:hover .od-bar__label { text-decoration: underline; }
+.od .od-back:hover { background: var(--od-orange-soft); }
+.od-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.od-title {
+.od-top .od-pill { justify-self: end; }
+
+/* ---------- Status pills (text + color, never color alone) ---------- */
+.od-pill {
+  display: inline-block;
+  padding: 0 22px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 28px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+.od-pill--dinein    { color: #066B1D; background: #D3F6DC; font-size: 16px; line-height: 30px; }
+.od-pill--pending   { color: #6B4F00; background: #FFF3B0; font-size: 14px; padding: 0 24px; }
+/* BACKEND TODO: match these two to the status colors on the order list page */
+.od-pill--completed { color: #0B4A9E; background: #DCEBFF; }
+.od-pill--cancelled { color: #8A1C12; background: #FDE3E0; }
+
+/* ---------- Page body ---------- */
+.od-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 14px var(--od-pad) 32px;
+}
+
+.od .od-title {
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  line-height: 1.2;
   text-align: center;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: .04em;
-  margin: 1.5rem 0 1.5rem;
 }
 
-/* ---------- Table code + status ---------- */
-.od-ident {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-.od-type {
-  margin-left: auto;
-  padding: .35rem 1.1rem;
-  border-radius: 999px;
-  font-size: 1rem;
-  background: #c9f7d3;
-  color: #17803a;
-}
-.od-ident__table {
-  font-size: 1.6rem;
-  font-weight: 700;
-  letter-spacing: .06em;
-  margin: 0;
-}
-.od-status {
-  padding: .25rem 1.4rem;
-  border-radius: 999px;
-  font-size: .95rem;
-}
-.od-status--pending   { background: #fff7b0; color: #c9a300; }
-.od-status--completed { background: #c9f7d3; color: #17803a; }
-.od-status--cancelled { background: #fcd5d5; color: #b42318; }
+.od-head { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+.od .od-table-name { font-size: 23px; font-weight: 700; letter-spacing: .08em; line-height: 1.2; }
 
-/* ---------- Product list with dotted leaders ---------- */
-.od-lines { list-style: none; margin: 0; padding: 0; }
-.od-lines__head,
-.od-line {
-  display: grid;
-  grid-template-columns: 1fr 7rem 8rem;
-  align-items: center;
-  column-gap: 1rem;
+/* ---------- Items table ---------- */
+.od .od-items { width: 100%; margin: 10px 0 0; border-collapse: collapse; }
+.od .od-items th,
+.od .od-items td { padding: 10px 0; font-size: 15px; text-align: left; vertical-align: baseline; border: 0; }
+.od .od-items th { padding: 0 0 8px; font-size: 16px; font-weight: 700; }
+.od .od-items .od-col-qty { width: 120px; }
+.od .od-items .od-col-price { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.od-name { text-transform: uppercase; }
+
+/* dotted line between the product name and the qty */
+.od-leader { display: flex; align-items: baseline; gap: 14px; margin-right: 24px; }
+.od-leader::after {
+  content: "";
+  flex: 1;
+  min-width: 24px;
+  border-bottom: 1px dashed #444;
+  transform: translateY(-.3em);
 }
-.od-lines__head {
-  font-weight: 700;
-  font-size: 1.1rem;
-  padding-bottom: .5rem;
-}
-.od-line { padding: .55rem 0; font-size: 1rem; }
-.od-line__name {
-  display: flex;
-  align-items: center;
-  gap: .9rem;
-  min-width: 0;
-  text-transform: uppercase;
-}
-.od-line__name::after,
+
+/* ---------- Order summary ---------- */
+.od-summary { margin-top: 12px; }
+.od .od-summary__title { font-size: 17px; font-weight: 700; }
+.od-sum { margin-top: 4px; }
+.od-sum__row { display: flex; align-items: baseline; padding: 3px 0; font-size: 15px; }
+/* the dotted line stops where the amount column begins */
+.od-sum__row dt { display: flex; flex: 1; align-items: baseline; gap: 14px; }
 .od-sum__row dt::after {
   content: "";
   flex: 1;
-  border-top: 1px dashed var(--od-line);
+  min-width: 24px;
+  border-bottom: 1px dashed #444;
+  transform: translateY(-.3em);
 }
-.od-line__name span { white-space: nowrap; }
-.od-num { text-align: right; font-variant-numeric: tabular-nums; }
-.od-lines__head .od-num:first-of-type { text-align: left; }
-
-/* ---------- Order summary ---------- */
-.od-sum { margin: 1.5rem 0 0; }
-.od-sum__title { font-size: 1.1rem; font-weight: 700; margin: 0 0 .5rem; }
-.od-sum__row {
-  display: grid;
-  grid-template-columns: 1fr 9rem;
-  column-gap: 1rem;
-  margin: 0;
-  padding: .3rem 0;
-}
-.od-sum__row dt { display: flex; align-items: center; gap: .9rem; font-weight: 400; }
-.od-sum__row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.od-sum__row dd { flex: 0 0 104px; font-variant-numeric: tabular-nums; text-align: right; }
 
 .od-total {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  margin-top: 1.75rem;
-  padding-top: .9rem;
-  border-top: 1px solid var(--od-ink);
-  font-size: 1.35rem;
-  font-weight: 800;
+  gap: 16px;
+  margin-top: 34px;
+  padding-top: 9px;
+  border-top: 1px solid #333;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: .03em;
 }
+.od-total__amount { font-variant-numeric: tabular-nums; }
 
-/* ---------- Action buttons ---------- */
+/* ---------- Action buttons (fixed to the bottom on a white bar) ---------- */
+.od-actions-wrap { position: sticky; bottom: 0; z-index: 20; background: #fff; }
+.od-actions-wrap.is-shadow { box-shadow: 0 -2px 10px rgba(0, 0, 0, .10); }
 .od-actions {
-  width: 100%;
-  margin-top: auto;   /* pushes the buttons to the bottom, full width */
-  padding-top: 3rem;
-  padding-bottom: .25rem;
-  position: sticky;   /* if the order is long, the buttons stay visible while the list scrolls */
-  bottom: 0;
-  background: #fff;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.25rem;
+  gap: 29px;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 14px var(--od-pad) 28px;
 }
-.od-btn {
+
+.od .od-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 3.5rem;
-  padding: .6rem 1rem;
-  font: inherit;
-  font-size: 1rem;
+  min-height: 46px;
+  padding: 0 16px;
+  font-family: var(--od-font);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
   color: var(--od-ink);
   text-decoration: none;
   background: #fff;
   border: 2px solid var(--od-orange);
   border-radius: 14px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, .25);
+  box-shadow: 0 4px 5px rgba(0, 0, 0, .25);
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.od .od-btn:hover { background: var(--od-orange-soft); }
+.od .od-btn:active { transform: translateY(1px); }
+
+/* ---------- Cancel-order confirmation ---------- */
+.od-confirm::backdrop {
+  background: rgba(0, 0, 0, .4);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+.od-body:has(dialog[open]) { overflow: hidden; }
+.od .od-confirm {
+  width: min(420px, calc(100vw - 32px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  color: var(--od-ink);
+  background: #fff;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .3);
+}
+.od-confirm__inner { padding: 24px; }
+.od .od-confirm__title { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.od .od-confirm__text { margin-top: 8px; font-size: 16px; color: #333; }
+.od-confirm__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+
+.od .od-confirm .od-confirm__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  font-family: var(--od-font);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  border-radius: 12px;
   cursor: pointer;
 }
-.od-btn:hover { background: #fff4ea; }
-.od-btn:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
-.od-btn[aria-disabled="true"],
-.od-btn:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-  box-shadow: none;
-  pointer-events: none;
+.od .od-confirm__btn--ghost { color: var(--od-ink); background: #fff; border: 2px solid #111; }
+.od .od-confirm__btn--ghost:hover { background: #F3F3F3; }
+.od .od-confirm__btn--danger { color: #fff; background: #DC0000; border: 2px solid #DC0000; }
+.od .od-confirm__btn--danger:hover { background: #B80000; border-color: #B80000; }
+
+/* ---------- Tablet / mobile ---------- */
+@media (max-width: 1100px) {
+  .od { --od-pad: 36px; }
+  .od-actions { gap: 16px; }
 }
 
-.od-confirm-form { display: contents; }
-
-/* ---------- Tablet / phone ---------- */
-@media (max-width: 720px) {
-  .od-page { padding: 1rem; }
-  .od-title { font-size: 1.5rem; }
-  .od-lines__head,
-  .od-line { grid-template-columns: 1fr 4.5rem 6rem; column-gap: .5rem; }
-  .od-sum__row { grid-template-columns: 1fr 7rem; }
-  .od-actions { grid-template-columns: 1fr 1fr; }
+@media (max-width: 900px) {
+  .od { --od-pad: 24px; }
+  .od-actions { grid-template-columns: repeat(2, 1fr); gap: 12px; padding-bottom: 16px; }
 }
 
-/* ---------- Print Subtotal (frontend stand-in: prints this page) ---------- */
+@media (max-width: 640px) {
+  .od { --od-pad: 16px; }
+  .od-top { min-height: 52px; padding: 6px 12px; column-gap: 8px; }
+  .od-top__logo { --h: 44px; }
+  .od .od-back { font-size: 16px; }
+  .od-back svg { width: 22px; height: 22px; }
+  .od-pill--dinein { font-size: 13px; line-height: 26px; padding: 0 14px; }
+
+  .od-main { padding-top: 14px; padding-bottom: 20px; }
+  .od .od-title { font-size: 24px; }
+  .od .od-table-name { font-size: 22px; }
+
+  .od .od-items .od-col-qty { width: 76px; }
+  .od .od-items .od-col-price { width: 92px; }
+  .od-leader { margin-right: 0; }
+  .od-leader::after { display: none; }   /* no room for dotted lines on phones */
+  .od-sum__row dd { flex-basis: 96px; }
+  .od-total { font-size: 18px; }
+
+  .od-actions { padding-top: 10px; padding-bottom: 14px; }
+  .od .od-btn { min-height: 46px; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od .od-btn { transition: none; }
+}
+
+/* ---------- Print Subtotal (browser print) ---------- */
 @media print {
-  .cc-bar, .od-actions, dialog { display: none !important; }
-  .od-page { padding: 0; min-height: 0; }
-  .od-btn { box-shadow: none; }
+  .od-back, .od-actions-wrap, .od-confirm { display: none !important; }
+  .od-top { position: static; box-shadow: none; }
+  .od-main { padding: 0; }
 }
