@@ -1,0 +1,119 @@
+/* ==========================================================
+   assets/css/admin-login.css
+   Admin login page only. Tokens come from theme.css.
+   All classes are prefixed .al- so nothing leaks elsewhere.
+   ========================================================== */
+@import url("theme.css");
+
+.al-page {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--font);
+  color: var(--ink-900);
+  background: var(--surface);
+  overflow-x: hidden;
+}
+.al-page *, .al-page *::before, .al-page *::after { box-sizing: border-box; }
+
+/* Orange diagonal (matches Figma: top-right to bottom-center) */
+.al-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--brand);
+  clip-path: polygon(83% 0, 100% 0, 100% 100%, 31% 100%);
+  pointer-events: none;
+}
+
+/* Logo, top-left */
+.al-brand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 20px 28px;
+}
+.al-brand__logo { display: block; height: 110px; width: auto; }
+
+/* Centers the card */
+.al-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 112px 20px 48px;
+}
+
+/* Card */
+.al-card {
+  width: min(100%, 420px);
+  background: var(--surface);
+  border: 1px solid var(--brand-tint);
+  border-radius: var(--radius-md);
+  padding: 28px 32px 36px;
+  box-shadow: 0 16px 32px rgba(20, 18, 16, .18);
+}
+.al-card__title {
+  margin: 0 0 24px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Messages (error / success) */
+.al-alert {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.al-alert--error   { background: var(--danger-tint);  color: var(--danger-ink);  border: 1px solid var(--danger); }
+.al-alert--success { background: var(--success-tint); color: var(--success-ink); border: 1px solid var(--success); }
+
+/* Fields */
+.al-field { display: grid; gap: 6px; margin-bottom: 16px; }
+.al-field label { font-size: 12px; font-weight: 500; }
+.al-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  font: 400 15px var(--font);
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1.5px solid var(--brand);
+  border-radius: 12px;
+  transition: box-shadow .15s, border-color .15s;
+}
+.al-field input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+
+/* Button */
+.al-btn {
+  display: block;
+  width: 60%;
+  min-width: 160px;
+  height: 40px;
+  margin: 28px auto 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font: 700 15px/1 var(--font);
+  cursor: pointer;
+  transition: background .15s;
+}
+.al-btn:hover { background: var(--brand-hover); }
+.al-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+
+/* Mobile: diagonal becomes a bottom band, card goes near full width */
+@media (max-width: 640px) {
+  .al-page::before { clip-path: polygon(0 90%, 100% 68%, 100% 100%, 0 100%); }
+  .al-brand { padding: 16px 20px; }
+  .al-brand__logo { height: 84px; }
+  .al-stage { min-height: 100dvh; padding: 84px 16px 40px; }
+  .al-card { padding: 24px 20px 28px; }
+}

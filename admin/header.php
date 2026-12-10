@@ -1,9 +1,11 @@
 <?php
 session_start();
-if($_SESSION['Role'] != 'Admin'){
-header('Location: index.php?error=Access denied'); 
+if (($_SESSION['Role'] ?? '') != 'Admin') {
+  header('Location: admin_login.php?error=Access denied');
+  exit; // without this, the page below keeps rendering for unauthorized users
 }
-
+// TODO(Backend): Replace this per-page check with one shared auth guard
+//                (e.g. auth_check.php) so every admin page is protected the same way.
 ?>
 <!DOCTYPE html>
 <html lang="en">
