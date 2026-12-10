@@ -1,53 +1,46 @@
 
 <?php
-include_once("connection/conn.php");
+include_once(__DIR__ . "/../connection/conn.php");
 session_start();
+
+$loginError = '';
 $conn = connection();
-if(isset($_POST['submit'])){  
+
+if (isset($_POST['submit'])) {
   $email = $_POST['email'];
   $password = $_POST['password'];
-  $sql = "SELECT * FROM user WHERE email = '$email' AND password = '$password'";
 
-  $user = $conn->query($sql) or die ($conn->error);
-  $row = $user->fetch_assoc();
-  $total = $user->num_rows;
+  $stmt = $conn->prepare("SELECT id, role FROM user WHERE email = ? AND password = ?");
+  $stmt->bind_param("ss", $email, $password);
+  $stmt->execute();
+  $result = $stmt->get_result();
+  $row = $result->fetch_assoc();
 
-  
-  $_SESSION['login'] = $row['id'];
-  $_SESSION['Role'] = $row['role'];
-  if(($_SESSION['login'] == 1) OR ($_SESSION['Role'] == 'Admin')){
-    header('Location: admin/home.php'); 
+  if ($row) {
+    $_SESSION['login'] = $row['id'];
+    $_SESSION['Role'] = $row['role'];
+    $_SESSION['username'] = $email;
 
+    $role = strtolower((string)$row['role']);
+    if ((int)$row['id'] === 1 || $role === 'admin') {
+      header('Location: home.php');
+      exit;
+    }
+    if ($role === 'staff') {
+      header('Location: ../staff/index.php');
+      exit;
+    }
+    if ($role === 'client') {
+      header('Location: ../client/clientaccount.php');
+      exit;
+    }
+    if ($role === 'user') {
+      header('Location: ../user/index.php');
+      exit;
+    }
   }
 
-  $_SESSION['Role'] = $row['role'];
-  if(($_SESSION['Role'] == 'staff') OR ($_SESSION['Role'] == 'Staff')){
-      $_SESSION['username'] = $email;
-
-    header('Location: staff/index.php'); 
-
-  }
-
-  $_SESSION['Role'] = $row['role'];
-  if(($_SESSION['Role'] == 'client') OR ($_SESSION['Role'] == 'Client')){
-      $_SESSION['username'] = $email;
-    header('Location: client/clientaccount.php'); 
-
-  }
-
-  $_SESSION['Role'] = $row['role'];
-  if(($_SESSION['Role'] == 'user') OR ($_SESSION['Role'] == 'User')){
-     $_SESSION['username'] = $email;
-    header('Location: user/index.php'); 
-
-  }else{
-    echo '  <div class="alert alert-danger alert-dismissible fade show" role="alert">
-               Wrong email or password
-                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                  <span aria-hidden="true">&times;</span>
-                </button>
-              </div>';
-  }
+  $loginError = 'Wrong email or password';
 }
 ?>
 <!DOCTYPE html>
@@ -64,14 +57,22 @@ if(isset($_POST['submit'])){
   <!-- Google Font: Source Sans Pro -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback"> 
   <!-- Font Awesome -->
-  <link rel="stylesheet" href="template/plugins/fontawesome-free/css/all.min.css">
+  <link rel="stylesheet" href="../template/plugins/fontawesome-free/css/all.min.css">
   <!-- icheck bootstrap -->
-  <link rel="stylesheet" href="template/plugins/icheck-bootstrap/icheck-bootstrap.min.css">
+  <link rel="stylesheet" href="../template/plugins/icheck-bootstrap/icheck-bootstrap.min.css">
   <!-- Theme style -->
-  <link rel="stylesheet" href="template/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="../template/dist/css/adminlte.min.css">
 </head>
 <body class="hold-transition login-page">
 <div class="login-box">
+          <?php if ($loginError !== '') { ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <?php echo htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8'); ?>
+              <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+          <?php } ?>
    <?php if (isset($_GET['success'])) { ?>  
                <div class="alert alert-success alert-dismissible fade show" role="alert">
                <?php echo $_GET['success']; ?>
@@ -138,13 +139,13 @@ if(isset($_POST['submit'])){
 <!-- /.login-box -->
 
 <!-- jQuery -->
-<script src="template/plugins/jquery/jquery.min.js"></script>
+<script src="../template/plugins/jquery/jquery.min.js"></script>
 <!-- Bootstrap 4 -->
-<script src="template/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="../template/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
 <!-- AdminLTE App -->
-<script src="template/plugins/jquery-validation/jquery.validate.min.js"></script>
-<script src="template/plugins/jquery-validation/additional-methods.min.js"></script>
-<script src="template/dist/js/adminlte.min.js"></script>
+<script src="../template/plugins/jquery-validation/jquery.validate.min.js"></script>
+<script src="../template/plugins/jquery-validation/additional-methods.min.js"></script>
+<script src="../template/dist/js/adminlte.min.js"></script>
 <script>
 $(function () {
   $('#quickForm').validate({

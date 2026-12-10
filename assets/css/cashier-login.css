@@ -3,18 +3,13 @@
    Cashier login page only. Everything is scoped to .cc-login
    (or .cc-body) so it cannot leak into other pages.
    Load it AFTER main.css and custom.css.
+   Tokens (colors, font, radius) come from theme.css.
    ========================================================= */
+@import url("theme.css");
 
 .cc-body { margin: 0; }
 
 .cc-login {
-  --cc-orange: #FF8133;          /* big diagonal shape */
-  --cc-orange-border: #F26A1B;   /* input borders (3:1 on white) */
-  --cc-orange-dark: #D9480F;     /* button (white text passes AA) */
-  --cc-orange-darker: #B83A08;   /* hover / focus */
-  --cc-ink: #111111;
-  --cc-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-
   position: relative;
   isolation: isolate;
   display: flex;
@@ -24,11 +19,12 @@
   min-height: 100dvh;
   padding: 120px 24px 64px;
   overflow: hidden;
-  background: #fff;
-  color: var(--cc-ink);
-  font-family: var(--cc-font);
-  font-size: 16px;
-  line-height: 1.4;
+  background: var(--surface-alt);
+  color: var(--ink-500);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 .cc-login,
@@ -36,13 +32,13 @@
 .cc-login *::before,
 .cc-login *::after { box-sizing: border-box; }
 
-/* Orange diagonal (matches the reference) */
+/* Soft diagonal: a light orange tint instead of a loud orange fill */
 .cc-login::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--cc-orange);
+  background: var(--brand-tint);
   clip-path: polygon(83.5% 0, 100% 0, 100% 100%, 30.6% 100%);
 }
 
@@ -56,7 +52,7 @@
 }
 .cc-login__brand img {
   display: block;
-  width: clamp(180px, 22vw, 290px);
+  width: clamp(160px, 20vw, 250px);
   height: auto;
 }
 .cc-login__chef {
@@ -75,20 +71,21 @@
   z-index: 1;
   width: 100%;
   max-width: 420px;
-  padding: 28px 32px 36px;
-  background: #fff;
-  border: 2px solid #FFE3D1;
-  border-radius: 16px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, .18);
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
 }
 .cc-card__title {
   margin: 0 0 24px;
-  font-family: var(--cc-font);
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  color: #000;
+  font-family: var(--font);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-align: left;
+  color: var(--ink-900);
 }
 
 /* ---------- Fields ---------- */
@@ -97,80 +94,84 @@
 .cc-label {
   display: block;
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
-  color: #000;
+  color: var(--ink-900);
 }
 
 .cc-input {
   display: block;
   width: 100%;
-  height: 48px;
-  padding: 0 16px;
+  height: 44px;
+  padding: 0 14px;
   font-family: inherit;
   font-size: 16px;            /* 16px stops iOS zooming on focus */
-  color: #000;
-  background: #fff;
-  border: 2px solid var(--cc-orange-border);
-  border-radius: 12px;
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
   box-shadow: none;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
+.cc-input::placeholder { color: var(--ink-400); }
 
 .cc-hint {
   margin: 6px 0 0;
   font-size: 13px;
-  color: #444;
+  color: var(--ink-500);
 }
 
 /* ---------- Focus (main.css kills outlines with !important,
    so these selectors are deliberately more specific) ---------- */
 .cc-login .cc-input:focus {
-  border-color: var(--cc-orange-darker);
-  box-shadow: 0 0 0 4px rgba(255, 129, 51, .35);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-ring);
 }
 .cc-login .cc-input:focus-visible,
 .cc-login .cc-btn:focus-visible {
-  outline: 3px solid #111 !important;
-  outline-offset: 3px;
+  outline: 2px solid var(--brand) !important;
+  outline-offset: 2px;
 }
 
 /* ---------- Button ---------- */
 .cc-actions {
   display: flex;
   justify-content: center;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 /* main.css has button[type='submit'] and a !important hover rule,
    so these selectors are deliberately more specific. */
 .cc-login .cc-btn[type="submit"] {
-  width: 68%;
+  width: 100%;
   min-width: 160px;
-  height: 48px;
+  height: 46px;
   padding: 0 24px;
-  font-family: var(--cc-font);
-  font-size: 18px;
-  font-weight: 700;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
   color: #fff;
-  background: var(--cc-orange-dark);
+  background: var(--brand);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
   cursor: pointer;
   transition: background-color .15s ease, transform .1s ease;
 }
-.cc-login .cc-btn[type="submit"]:hover { background-color: var(--cc-orange-darker) !important; }
+.cc-login .cc-btn[type="submit"]:hover { background-color: var(--brand-hover) !important; }
 .cc-login .cc-btn[type="submit"]:active { transform: translateY(1px); }
 
 /* ---------- Error message (backend shows/hides it) ---------- */
 .cc-error {
   margin: 0 0 18px;
   padding: 12px 14px;
-  font-size: 15px;
-  color: #7A271A;
-  background: #FEF3F2;
-  border: 2px solid #B42318;
-  border-radius: 10px;
+  font-size: 14px;
+  color: var(--danger-ink);
+  background: var(--danger-tint);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
 }
 .cc-error[hidden] { display: none; }
 
@@ -188,9 +189,8 @@
     top: 20px;
     transform: translateX(-50%);
   }
-  .cc-login__brand img { width: 200px; }
+  .cc-login__brand img { width: 190px; }
   .cc-card { padding: 24px 20px 28px; }
-  .cc-login .cc-btn[type="submit"] { width: 100%; }
   .cc-login__chef { width: 96px; }
 }
 

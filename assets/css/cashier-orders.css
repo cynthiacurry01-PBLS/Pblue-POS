@@ -2,15 +2,11 @@
    Styles for cashier/cashier_vieworders.php (Order History).
    The top bar, side menu and logout dialog reuse the cc-* classes from
    cashier-tables.css, so load that file first. Only the page content
-   (title, search, list) is styled here. */
+   (title, search, list) is styled here.
+   Tokens (colors, font, radius) come from theme.css. */
+@import url("theme.css");
 
 .oh-main {
-  --oh-orange: #ff8330;
-  --oh-orange-dark: #e86f1f;
-  --oh-orange-soft: rgba(255, 131, 48, 0.2);
-  --oh-ink: #111;
-  --oh-muted: #6b6b6b;
-
   padding-bottom: 32px;
 }
 /* Full width: beats the max-width / auto margins that .cc-main has in cashier-tables.css */
@@ -33,32 +29,37 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 0 0 14px;
+  margin: 0 0 20px;
 }
 .oh-title {
   margin: 0;
   font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--oh-ink);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ink-900);
 }
 
-/* Search pill. main.css styles input/button very aggressively, so the
-   important properties use !important to guarantee the pill look. */
+/* Search field. main.css styles input/button very aggressively, so the
+   important properties use !important to guarantee the look. */
 .oh-main .oh-search {
   flex: 0 1 340px;
   display: flex !important;
   align-items: center;
-  height: 40px;
+  height: 42px;
   margin: 0;
   padding: 3px;
-  border: 2px solid var(--oh-orange) !important;
-  border-radius: 999px !important;
-  background: #fff;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface);
   box-shadow: none;
   overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
-.oh-main .oh-search:focus-within { box-shadow: 0 0 0 3px var(--oh-orange-soft); }
+.oh-main .oh-search:focus-within {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
 
 .oh-main .oh-search input.oh-search__input {
   -webkit-appearance: none !important;
@@ -68,50 +69,52 @@
   width: auto !important;
   height: 100% !important;
   margin: 0 !important;
-  padding: 0 14px !important;
+  padding: 0 12px !important;
   border: 0 !important;
   border-radius: 0 !important;
   outline: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
-  color: var(--oh-ink);
+  color: var(--ink-900);
   font: inherit;
   font-size: 15px;
 }
+.oh-main .oh-search input.oh-search__input::placeholder { color: var(--ink-400); }
 .oh-main .oh-search input.oh-search__input::-webkit-search-cancel-button { cursor: pointer; }
 
 .oh-main .oh-search button.oh-search__btn {
   flex: none;
   display: grid !important;
   place-items: center;
-  width: 30px !important;
-  height: 30px !important;
+  width: 34px !important;
+  height: 34px !important;
   min-height: 0;
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 50% !important;
-  background: var(--oh-orange) !important;
+  border-radius: 4px !important;
+  background: var(--brand) !important;
   color: #fff;
   box-shadow: none !important;
   cursor: pointer;
 }
-.oh-main .oh-search button.oh-search__btn:hover { background: var(--oh-orange-dark) !important; }
+.oh-main .oh-search button.oh-search__btn:hover { background: var(--brand-hover) !important; }
 .oh-search__btn svg {
   width: 16px;
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2;
   stroke-linecap: round;
 }
 
-/* ---------- List card ---------- */
+/* ---------- List card (acts like the theme's .table) ---------- */
 .oh-card {
-  padding: 6px 12px 10px;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
 }
 
 /* Header row and body rows share the same 3 columns so they line up */
@@ -121,14 +124,17 @@
   grid-template-columns: minmax(0, 1fr) 130px minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
-  padding: 0 14px;
+  padding: 0 18px;
 }
 .oh-cols {
-  height: 40px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--oh-ink);
+  height: 42px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-400);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
 }
 .oh-cols span:nth-child(2) { text-align: center; }
 
@@ -137,64 +143,65 @@
   padding: 0;
   list-style: none;
 }
-.oh-list > li { margin: 0 0 7px; }
+.oh-list > li { margin: 0; border-bottom: 1px solid var(--line); }
+.oh-list > li:last-child { border-bottom: 0; }
 .oh-list > li[hidden] { display: none; }
 
 .oh-row {
-  min-height: 44px;
-  border-radius: 10px;
-  background: #fff;
-  color: var(--oh-ink);
+  min-height: 52px;
+  background: var(--surface);
+  color: var(--ink-900);
   text-decoration: none;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
-  transition: box-shadow 0.15s ease;
+  transition: background-color 0.15s ease;
 }
-.oh-row:hover { box-shadow: 0 2px 9px rgba(0, 0, 0, 0.28); }
+.oh-row:hover { background: var(--surface-alt); }
 .oh-row:focus-visible {
-  outline: 3px solid var(--oh-orange-soft);
-  box-shadow: 0 0 0 2px var(--oh-orange);
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 .oh-row__table {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 .oh-row__go {
   justify-self: end;
   width: 18px;
   height: 18px;
+  color: var(--ink-400);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.oh-row:hover .oh-row__go { color: var(--ink-900); }
 
-/* Status pill (text colors are darker than the prototype so they stay readable) */
+/* Status badge (tinted pill, dark text; orange is never used for "pending") */
 .oh-status {
   justify-self: center;
   min-width: 92px;
-  padding: 3px 14px;
-  border-radius: 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
   text-align: center;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
 }
-.oh-status--pending   { background: #fff6bf; color: #8a6d00; }
-.oh-status--completed { background: #ccf7d2; color: #0b7a27; }
+.oh-status--pending   { background: var(--warn-tint);    color: var(--warn-ink); }
+.oh-status--completed { background: var(--success-tint); color: var(--success-ink); }
 
 /* Row that was just added by Check Out */
 .oh-row--new { animation: oh-new 2.6s ease-out 1; }
 @keyframes oh-new {
-  0%, 35% { background: #ffe9d4; box-shadow: 0 0 0 2px var(--oh-orange); }
-  100%    { background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2); }
+  0%, 35% { background: var(--brand-tint); box-shadow: inset 3px 0 0 var(--brand); }
+  100%    { background: var(--surface); box-shadow: inset 3px 0 0 transparent; }
 }
 
 .oh-empty {
   margin: 24px 0;
   text-align: center;
-  color: var(--oh-muted);
+  color: var(--ink-500);
   font-size: 15px;
 }
 
@@ -202,12 +209,13 @@
   .oh-head { flex-direction: column; align-items: stretch; }
   .oh-main .oh-search { flex-basis: auto; }
   .oh-cols,
-  .oh-row { grid-template-columns: minmax(0, 1fr) 110px 24px; }
+  .oh-row { grid-template-columns: minmax(0, 1fr) 110px 24px; padding: 0 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oh-row { transition: none; }
-  .oh-row--new { animation: none; background: #ffe9d4; }
+  .oh-row,
+  .oh-main .oh-search { transition: none; }
+  .oh-row--new { animation: none; background: var(--brand-tint); }
 }
 
 /* Bigger date/time in the top bar (used by every cashier page) */

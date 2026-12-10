@@ -3,30 +3,29 @@
    Order Details page only (cashier_vieworder.php).
    Everything is scoped to .od (or .od-body) so it cannot leak
    into other pages. Load it AFTER main.css.
+   Tokens (colors, font, radius) come from theme.css.
    ========================================================= */
+@import url("theme.css");
 
 .od-body { margin: 0; }
 
 .od {
-  --od-orange: #F26A1B;        /* borders (3:1 on white) */
-  --od-orange-soft: #FFF3EB;
-  --od-ink: #111111;
-  --od-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --od-pad: 68px;              /* side space; content is 1024px wide on a 1160px screen */
 
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #fff;
-  color: var(--od-ink);
-  font-family: var(--od-font);
+  background: var(--surface);
+  color: var(--ink-500);
+  font-family: var(--font);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 .od, .od *, .od *::before, .od *::after { box-sizing: border-box; }
 
-.od p, .od h1, .od h2, .od dl, .od dd, .od dt { margin: 0; font-family: var(--od-font); color: var(--od-ink); }
+.od p, .od h1, .od h2, .od dl, .od dd, .od dt { margin: 0; font-family: var(--font); color: var(--ink-900); }
 
 .od-vh {
   position: absolute;
@@ -41,9 +40,9 @@
 }
 
 /* main.css removes every outline with !important, so this is more specific */
-.od :focus-visible { outline: 3px solid #111 !important; outline-offset: 3px; }
+.od :focus-visible { outline: 2px solid var(--brand) !important; outline-offset: 2px; }
 
-/* ---------- Top bar (white, stays in view; shadow appears only once rows slide under it) ---------- */
+/* ---------- Top bar (white, stays in view; hairline appears only once rows slide under it) ---------- */
 .od-top {
   position: sticky;
   top: 0;
@@ -54,14 +53,15 @@
   column-gap: 16px;
   min-height: 60px;
   padding: 8px 32px 8px 16px;
-  background: #fff;
+  background: var(--surface);
+  border-bottom: 1px solid transparent;
 }
-.od-top.is-shadow { box-shadow: 0 2px 10px rgba(0, 0, 0, .10); }
+.od-top.is-shadow { border-bottom-color: var(--line); }
 
 /* Logo: shows only the round emblem, cropped from the full logo PNG.
    (299x361 emblem inside the 970x470 image.) */
 .od-top__logo {
-  --h: 52px;
+  --h: 48px;
   position: relative;
   display: block;
   width: calc(var(--h) * 299 / 361);
@@ -84,32 +84,32 @@
   gap: 6px;
   justify-self: start;
   padding: 6px 10px 6px 0;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
-  color: var(--od-ink);
+  color: var(--ink-900);
   text-decoration: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
-.od .od-back:hover { background: var(--od-orange-soft); }
-.od-back svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.od .od-back:hover { color: var(--brand-ink); }
+.od-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 .od-top .od-pill { justify-self: end; }
 
 /* ---------- Status pills (text + color, never color alone) ---------- */
 .od-pill {
   display: inline-block;
-  padding: 0 22px;
-  font-size: 15px;
+  padding: 0 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 28px;
+  line-height: 26px;
   white-space: nowrap;
   border-radius: 999px;
 }
-.od-pill--dinein    { color: #066B1D; background: #D3F6DC; font-size: 16px; line-height: 30px; }
-.od-pill--pending   { color: #6B4F00; background: #FFF3B0; font-size: 14px; padding: 0 24px; }
+.od-pill--dinein    { color: var(--success-ink); background: var(--success-tint); }
+.od-pill--pending   { color: var(--warn-ink);    background: var(--warn-tint); }
 /* BACKEND TODO: match these two to the status colors on the order list page */
-.od-pill--completed { color: #0B4A9E; background: #DCEBFF; }
-.od-pill--cancelled { color: #8A1C12; background: #FDE3E0; }
+.od-pill--completed { color: var(--success-ink); background: var(--success-tint); }
+.od-pill--cancelled { color: var(--danger-ink);  background: var(--danger-tint); }
 
 /* ---------- Page body ---------- */
 .od-main {
@@ -117,28 +117,53 @@
   width: 100%;
   max-width: 1160px;
   margin: 0 auto;
-  padding: 14px var(--od-pad) 32px;
+  padding: 28px var(--od-pad) 32px;
 }
 
 .od .od-title {
-  font-size: 27px;
-  font-weight: 700;
-  letter-spacing: .05em;
-  line-height: 1.2;
-  text-align: center;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-align: left;
 }
 
 .od-head { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
-.od .od-table-name { font-size: 23px; font-weight: 700; letter-spacing: .08em; line-height: 1.2; }
+.od .od-table-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.od .od-table-name::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
 
 /* ---------- Items table ---------- */
-.od .od-items { width: 100%; margin: 10px 0 0; border-collapse: collapse; }
+.od .od-items { width: 100%; margin: 20px 0 0; border-collapse: collapse; }
 .od .od-items th,
-.od .od-items td { padding: 10px 0; font-size: 15px; text-align: left; vertical-align: baseline; border: 0; }
-.od .od-items th { padding: 0 0 8px; font-size: 16px; font-weight: 700; }
+.od .od-items td { padding: 12px 0; font-size: 15px; text-align: left; vertical-align: baseline; border: 0; border-bottom: 1px solid var(--line); color: var(--ink-700); }
+.od .od-items th {
+  padding: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-400);
+}
 .od .od-items .od-col-qty { width: 120px; }
 .od .od-items .od-col-price { width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
-.od-name { text-transform: uppercase; }
+.od-name { color: var(--ink-900); font-weight: 500; }
 
 /* dotted line between the product name and the qty */
 .od-leader { display: flex; align-items: baseline; gap: 14px; margin-right: 24px; }
@@ -146,79 +171,98 @@
   content: "";
   flex: 1;
   min-width: 24px;
-  border-bottom: 1px dashed #444;
+  border-bottom: 1px dotted var(--line-strong);
   transform: translateY(-.3em);
 }
 
 /* ---------- Order summary ---------- */
-.od-summary { margin-top: 12px; }
-.od .od-summary__title { font-size: 17px; font-weight: 700; }
-.od-sum { margin-top: 4px; }
-.od-sum__row { display: flex; align-items: baseline; padding: 3px 0; font-size: 15px; }
+.od-summary { margin-top: 24px; }
+.od .od-summary__title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-400);
+}
+.od-sum { margin-top: 6px; }
+.od-sum__row { display: flex; align-items: baseline; padding: 4px 0; font-size: 15px; color: var(--ink-700); }
 /* the dotted line stops where the amount column begins */
-.od-sum__row dt { display: flex; flex: 1; align-items: baseline; gap: 14px; }
+.od-sum__row dt { display: flex; flex: 1; align-items: baseline; gap: 14px; color: var(--ink-500); }
 .od-sum__row dt::after {
   content: "";
   flex: 1;
   min-width: 24px;
-  border-bottom: 1px dashed #444;
+  border-bottom: 1px dotted var(--line-strong);
   transform: translateY(-.3em);
 }
-.od-sum__row dd { flex: 0 0 104px; font-variant-numeric: tabular-nums; text-align: right; }
+.od-sum__row dd { flex: 0 0 104px; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-900); }
 
 .od-total {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 34px;
-  padding-top: 9px;
-  border-top: 1px solid #333;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: .03em;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-900);
 }
-.od-total__amount { font-variant-numeric: tabular-nums; }
+/* key number: the one orange number on the page */
+.od-total__amount {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--brand-ink);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Action buttons (fixed to the bottom on a white bar) ---------- */
-.od-actions-wrap { position: sticky; bottom: 0; z-index: 20; background: #fff; }
-.od-actions-wrap.is-shadow { box-shadow: 0 -2px 10px rgba(0, 0, 0, .10); }
+.od-actions-wrap { position: sticky; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid transparent; }
+.od-actions-wrap.is-shadow { border-top-color: var(--line); }
 .od-actions {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 29px;
+  gap: 16px;
   width: 100%;
   max-width: 1160px;
   margin: 0 auto;
-  padding: 14px var(--od-pad) 28px;
+  padding: 14px var(--od-pad) 24px;
 }
 
+/* All actions are secondary (white + hairline) by default; orange shows on hover. */
 .od .od-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 46px;
   padding: 0 16px;
-  font-family: var(--od-font);
-  font-size: 16px;
-  font-weight: 500;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.2;
   text-align: center;
-  color: var(--od-ink);
+  color: var(--ink-900);
   text-decoration: none;
-  background: #fff;
-  border: 2px solid var(--od-orange);
-  border-radius: 14px;
-  box-shadow: 0 4px 5px rgba(0, 0, 0, .25);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
   cursor: pointer;
-  transition: background-color .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.od .od-btn:hover { background: var(--od-orange-soft); }
+.od .od-btn:hover { background: var(--brand-tint); border-color: var(--brand); color: var(--brand-ink); }
 .od .od-btn:active { transform: translateY(1px); }
+/* Optional modifiers: add ONE od-btn--primary per page if you want a solid orange main action */
+.od .od-btn--primary { color: #fff; background: var(--brand); border-color: var(--brand); }
+.od .od-btn--primary:hover { color: #fff; background: var(--brand-hover); border-color: var(--brand-hover); }
+.od .od-btn--danger { color: var(--danger-ink); }
+.od .od-btn--danger:hover { color: var(--danger-ink); background: var(--danger-tint); border-color: var(--danger); }
 
 /* ---------- Cancel-order confirmation ---------- */
 .od-confirm::backdrop {
-  background: rgba(0, 0, 0, .4);
+  background: rgba(20, 18, 16, .4);
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
@@ -228,40 +272,41 @@
   max-width: none;
   margin: auto;
   padding: 0;
-  color: var(--od-ink);
-  background: #fff;
-  border: 0;
-  border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .3);
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
 }
 .od-confirm__inner { padding: 24px; }
-.od .od-confirm__title { font-size: 22px; font-weight: 700; line-height: 1.2; }
-.od .od-confirm__text { margin-top: 8px; font-size: 16px; color: #333; }
+.od .od-confirm__title { font-size: 20px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.od .od-confirm__text { margin-top: 8px; font-size: 15px; color: var(--ink-500); }
 .od-confirm__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 
 .od .od-confirm .od-confirm__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 44px;
   padding: 0 22px;
-  font-family: var(--od-font);
-  font-size: 16px;
-  font-weight: 700;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
 }
-.od .od-confirm__btn--ghost { color: var(--od-ink); background: #fff; border: 2px solid #111; }
-.od .od-confirm__btn--ghost:hover { background: #F3F3F3; }
-.od .od-confirm__btn--danger { color: #fff; background: #DC0000; border: 2px solid #DC0000; }
-.od .od-confirm__btn--danger:hover { background: #B80000; border-color: #B80000; }
+.od .od-confirm__btn--ghost { color: var(--ink-900); background: var(--surface); border: 1px solid var(--line-strong); }
+.od .od-confirm__btn--ghost:hover { border-color: var(--ink-400); background: var(--surface); }
+.od .od-confirm__btn--danger { color: #fff; background: var(--danger); border: 1px solid var(--danger); }
+.od .od-confirm__btn--danger:hover { background: var(--danger-hover); border-color: var(--danger-hover); }
 
 /* ---------- Tablet / mobile ---------- */
 @media (max-width: 1100px) {
   .od { --od-pad: 36px; }
-  .od-actions { gap: 16px; }
+  .od-actions { gap: 12px; }
 }
 
 @media (max-width: 900px) {
@@ -272,33 +317,35 @@
 @media (max-width: 640px) {
   .od { --od-pad: 16px; }
   .od-top { min-height: 52px; padding: 6px 12px; column-gap: 8px; }
-  .od-top__logo { --h: 44px; }
-  .od .od-back { font-size: 16px; }
-  .od-back svg { width: 22px; height: 22px; }
-  .od-pill--dinein { font-size: 13px; line-height: 26px; padding: 0 14px; }
+  .od-top__logo { --h: 42px; }
+  .od .od-back { font-size: 15px; }
+  .od-back svg { width: 20px; height: 20px; }
+  .od-pill { font-size: 12px; line-height: 24px; padding: 0 12px; }
 
-  .od-main { padding-top: 14px; padding-bottom: 20px; }
+  .od-main { padding-top: 20px; padding-bottom: 20px; }
   .od .od-title { font-size: 24px; }
-  .od .od-table-name { font-size: 22px; }
+  .od .od-table-name { font-size: 14px; }
 
   .od .od-items .od-col-qty { width: 76px; }
   .od .od-items .od-col-price { width: 92px; }
   .od-leader { margin-right: 0; }
   .od-leader::after { display: none; }   /* no room for dotted lines on phones */
   .od-sum__row dd { flex-basis: 96px; }
-  .od-total { font-size: 18px; }
+  .od-total__amount { font-size: 22px; }
 
   .od-actions { padding-top: 10px; padding-bottom: 14px; }
-  .od .od-btn { min-height: 46px; font-size: 15px; }
+  .od .od-btn { min-height: 46px; font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .od .od-btn { transition: none; }
+  .od .od-btn,
+  .od .od-confirm .od-confirm__btn { transition: none; }
 }
 
 /* ---------- Print Subtotal (browser print) ---------- */
 @media print {
   .od-back, .od-actions-wrap, .od-confirm { display: none !important; }
-  .od-top { position: static; box-shadow: none; }
+  .od-top { position: static; border: 0; }
   .od-main { padding: 0; }
+  .od-total__amount { color: #000; }
 }

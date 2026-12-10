@@ -1,0 +1,291 @@
+/* =========================================================
+   assets/css/cashier-payment.css
+   Payment / receipt preview page only (cashier_payment.php).
+   Everything is scoped to .pay (or .pay-body) so it cannot leak
+   into other pages. Load it AFTER main.css.
+   Tokens (colors, font, radius) come from theme.css.
+   ========================================================= */
+@import url("theme.css");
+
+.pay-body { margin: 0; }
+
+.pay {
+  /* One "design pixel". 1px on phones; on big screens everything grows with the
+     screen (the prototype is a 1013 x 658 frame) so it never looks tiny. */
+  --u: max(1px, min(calc(100vw / 1013), calc(100vh / 658), 2.4px));
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--surface-alt);
+  color: var(--ink-900);
+  font-family: var(--font);
+  font-size: calc(15 * var(--u));
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.pay, .pay *, .pay *::before, .pay *::after { box-sizing: border-box; }
+.pay p, .pay h1, .pay h2, .pay h3, .pay dl, .pay dd, .pay dt { margin: 0; font-family: var(--font); color: var(--ink-900); }
+
+/* Soft diagonal: a light orange tint instead of a loud orange fill */
+.pay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brand-tint);
+  clip-path: polygon(87% 0, 100% 0, 100% 100%, 51% 100%);
+}
+
+.pay-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* main.css removes every outline with !important, so these are more specific */
+.pay :focus-visible { outline: calc(2 * var(--u)) solid var(--brand) !important; outline-offset: calc(2 * var(--u)); }
+.pay .pay-input__field:focus-visible { outline: calc(2 * var(--u)) solid var(--brand) !important; outline-offset: calc(2 * var(--u)); }
+
+/* ---------- Back ---------- */
+.pay-top { padding: calc(14 * var(--u)) calc(16 * var(--u)) 0; }
+.pay .pay-back,
+.pay .pay-back:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(6 * var(--u)) 0;
+  font-size: calc(16 * var(--u));
+  font-weight: 500;
+  color: var(--ink-900);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+.pay .pay-back:hover { color: var(--brand-ink); }
+.pay-back svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Layout: form + buttons on the left, receipt on the right ---------- */
+.pay-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(340 * var(--u));
+  grid-template-rows: 1fr auto;
+  column-gap: calc(32 * var(--u));
+  padding: 0 11.35vw calc(28 * var(--u)) calc(36 * var(--u));
+}
+.pay-form { grid-column: 1; grid-row: 1 / span 2; align-self: center; margin: 0 0 0 calc(44 * var(--u)); max-width: calc(400 * var(--u)); width: 100%; }
+.pay-receipt-wrap { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: calc(6 * var(--u)); }
+.pay-actions {
+  grid-column: 1;
+  grid-row: 1 / span 2;   /* same cell as the form, so it can stick to the screen bottom */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, calc(250 * var(--u))));
+  gap: calc(14 * var(--u));
+  align-self: end;
+  position: sticky;
+  bottom: calc(28 * var(--u));
+}
+
+/* ---------- Payment input ---------- */
+.pay .pay-label { display: block; margin: 0 0 calc(6 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 500; color: var(--ink-900); }
+
+.pay-input { position: relative; }
+.pay-input__sign {
+  position: absolute;
+  top: 50%;
+  left: calc(14 * var(--u));
+  transform: translateY(-50%);
+  font-size: calc(18 * var(--u));
+  font-weight: 500;
+  color: var(--ink-500);
+  pointer-events: none;
+}
+.pay .pay-input__field {
+  display: block;
+  width: 100%;
+  height: calc(48 * var(--u));
+  padding: 0 calc(16 * var(--u)) 0 calc(40 * var(--u));
+  font-family: inherit;
+  font-size: calc(20 * var(--u));
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.pay .pay-input__field::placeholder { color: var(--ink-400); opacity: 1; }
+.pay .pay-input__field:focus {
+  background: var(--surface);
+  border: 1px solid var(--brand);
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--brand-ring);
+}
+.pay .pay-input__field[aria-invalid="true"] { border-color: var(--danger); }
+
+.pay .pay-error {
+  margin-top: calc(10 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  font-size: calc(13 * var(--u));
+  color: var(--danger-ink);
+  background: var(--danger-tint);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+}
+.pay .pay-error[hidden] { display: none; }
+
+/* ---------- Buttons ---------- */
+.pay .pay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-align: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+/* "Confirm" under the input = secondary (white + hairline) */
+.pay .pay-confirm[type="submit"] {
+  display: flex;
+  min-height: calc(42 * var(--u));
+  margin: calc(14 * var(--u)) 0 0;
+  padding: 0 calc(24 * var(--u));
+  font-size: calc(15 * var(--u));
+  color: var(--ink-900);
+  background-color: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.pay .pay-confirm[type="submit"]:hover { background-color: var(--surface) !important; border-color: var(--ink-400); }
+
+/* big buttons at the bottom-left */
+.pay .pay-big { min-height: calc(46 * var(--u)); padding: 0 calc(16 * var(--u)); font-size: calc(15 * var(--u)); box-shadow: none; }
+.pay .pay-big--ghost { color: var(--ink-900); background: var(--surface); border: 1px solid var(--line-strong); }
+.pay .pay-big--ghost:hover { border-color: var(--ink-400); background: var(--surface); }
+/* Complete Order = the one primary button */
+.pay .pay-big--solid { color: #fff; background: var(--brand); border: 1px solid var(--brand); }
+.pay .pay-big--solid:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+.pay .pay-big:active { transform: translateY(calc(1 * var(--u))); }
+
+/* until an amount is confirmed, Print and Complete Order are off */
+.pay .pay-big:disabled { cursor: not-allowed; box-shadow: none; transform: none; }
+.pay .pay-big--ghost:disabled { color: var(--ink-400); background: var(--surface); border-color: var(--line); }
+.pay .pay-big--solid:disabled { color: var(--ink-400); background: var(--line); border-color: var(--line); }
+
+/* ---------- Receipt preview ---------- */
+.rcpt {
+  width: 100%;
+  max-width: calc(340 * var(--u));
+  padding: calc(16 * var(--u)) calc(22 * var(--u)) calc(18 * var(--u));
+  font-size: calc(12 * var(--u));
+  line-height: 1.4;
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.rcpt__head { text-align: center; }
+.rcpt__logo { --h: calc(44 * var(--u)); position: relative; display: block; width: calc(var(--h) * 299 / 361); height: var(--h); margin: 0 auto calc(6 * var(--u)); overflow: hidden; }
+.rcpt__logo img {
+  position: absolute;
+  top: calc(var(--h) * -54 / 361);
+  left: calc(var(--h) * -60 / 361);
+  width: calc(var(--h) * 970 / 361);
+  max-width: none;
+  height: auto;
+}
+.pay .rcpt__shop { font-size: calc(15 * var(--u)); font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+
+.rcpt__when {
+  margin-top: calc(8 * var(--u));
+  padding: calc(4 * var(--u)) calc(4 * var(--u));
+  font-size: calc(11 * var(--u));
+  color: var(--ink-500);
+  border-top: 1px dotted var(--line-strong);
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+.rcpt__info { margin-top: calc(8 * var(--u)); }
+.rcpt__info div { padding: calc(2 * var(--u)) 0; }
+.rcpt__info dt, .rcpt__info dd { display: inline; }
+.rcpt__info dt { color: var(--ink-500); }
+.rcpt__info dt::after { content: " "; }
+
+.pay .rcpt__sub { margin-top: calc(8 * var(--u)); font-size: calc(10.5 * var(--u)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-500); }
+
+.rcpt__items { width: 100%; margin: calc(4 * var(--u)) 0 0; border-collapse: collapse; }
+.pay .rcpt__items th,
+.pay .rcpt__items td { padding: calc(2 * var(--u)) 0; font-size: calc(11 * var(--u)); text-align: left; vertical-align: baseline; border: 0; }
+.pay .rcpt__items th { padding-bottom: calc(4 * var(--u)); font-size: calc(10 * var(--u)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-400); }
+.pay .rcpt__items .c-qty { width: calc(56 * var(--u)); text-align: center; }
+.pay .rcpt__items .c-price { text-align: right; font-variant-numeric: tabular-nums; }
+.rcpt__items td:first-child { text-transform: uppercase; }   /* receipt convention: item names in caps */
+
+.rcpt__sum { margin-top: calc(4 * var(--u)); border-top: 1px solid var(--line-strong); }
+.rcpt__sum div { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); padding: calc(2 * var(--u)) 0; font-size: calc(12 * var(--u)); }
+.rcpt__sum dd { font-variant-numeric: tabular-nums; text-align: right; }
+.rcpt__sum .is-rule { border-top: 1px solid var(--line-strong); }
+.rcpt__sum .is-total { padding-top: calc(4 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 600; }
+.rcpt__sum .is-total dd { font-size: calc(16 * var(--u)); }
+.rcpt__pay { text-align: right; font-size: calc(11 * var(--u)); font-weight: 600; }
+.rcpt__pay div { display: flex; justify-content: flex-end; gap: calc(8 * var(--u)); padding: calc(1 * var(--u)) 0; }
+.rcpt__pay dd { font-variant-numeric: tabular-nums; min-width: calc(84 * var(--u)); }
+
+.rcpt__thanks { margin-top: calc(8 * var(--u)); padding-top: calc(10 * var(--u)); border-top: 1px dotted var(--line-strong); text-align: center; }
+.pay .rcpt__thanks p { font-size: calc(15 * var(--u)); font-weight: 500; letter-spacing: -0.01em; }
+
+/* ---------- Tablet / mobile ---------- */
+@media (max-width: 860px) {
+  .pay { --u: 1px; }
+  .pay::before { display: none; }
+  .pay-main { display: flex; flex-direction: column; padding: 0 0 0; }
+  .pay-form { grid-row: auto; align-self: stretch; max-width: none; margin: calc(18 * var(--u)) calc(16 * var(--u)) calc(24 * var(--u)); width: auto; }
+  .pay-receipt-wrap {
+    order: 2;
+    align-self: stretch;
+    padding: calc(24 * var(--u)) calc(16 * var(--u)) calc(28 * var(--u));
+    background: var(--surface-alt);
+    border-top: 1px solid var(--line);
+  }
+  .rcpt { margin: 0 auto; }
+  .pay-actions {
+    order: 3;
+    align-self: stretch;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    grid-template-columns: 1fr 1fr;
+    padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .pay .pay-big { padding: 0 calc(8 * var(--u)); font-size: calc(15 * var(--u)); white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay .pay-btn,
+  .pay .pay-input__field { transition: none; }
+}
+
+/* ---------- Print: only the receipt ---------- */
+@media print {
+  .pay { --u: 1px; }
+  .pay::before, .pay-top, .pay-form, .pay-actions { display: none !important; }
+  .pay { background: #fff; }
+  .pay-main, .pay-receipt-wrap { display: block; padding: 0; background: none; border: 0; }
+  .rcpt { max-width: 80mm; margin: 0; padding: 0; border: 0; color: #000; }
+}

@@ -2,6 +2,11 @@
 <?php
 include_once("../connection/conn.php");
 $conn = connection();
+$datefrom = isset($_GET['datefrom']) && is_string($_GET['datefrom']) ? $_GET['datefrom'] : '';
+$selectedDate = DateTime::createFromFormat('!Y-m-d', $datefrom);
+$dateYear = $selectedDate && $selectedDate->format('Y-m-d') === $datefrom
+  ? (int) $selectedDate->format('Y')
+  : null;
 ?>
 <?php
 include("header.php");
@@ -43,16 +48,19 @@ include("header.php");
 
     <!-- Main content -->
     <section class="content">
-      <form  method="get" method="report.php">
+      <form method="get" action="report.php">
         <div class="row">
           <div class="pl-3 pr-3">
-          <input type="date" name="datefrom">
+          <input type="date" name="datefrom" value="<?php echo htmlspecialchars($datefrom, ENT_QUOTES, 'UTF-8'); ?>">
         </div>
         <input type="submit" name="submit" class="btn btn-info" value="Select date">
         </div>
         
       </form>
       <div class="container-fluid">
+         <?php if ($dateYear === null) { ?>
+               <div class="alert alert-info mt-3" role="status">Select a date to view report data.</div>
+          <?php } ?>
          <?php if (isset($_GET['success'])) { ?>  
                <div class="alert alert-success alert-dismissible fade show" role="alert">
                <?php echo $_GET['success']; ?>
@@ -96,43 +104,34 @@ include("header.php");
                   </tr>
                   </thead>
                   <tbody>
-                    <?php 
-                     isset($_GET['datefrom']);
-                     $datefrom = $_GET['datefrom'];
-                    $sql = "SELECT * FROM reportlist WHERE date_ordered = '$datefrom' AND order_stat = 0";
-                    $employees = $conn->query($sql) or die($conn->error);
-                    $row = $employees->fetch_assoc();
-                   if($row['id'] == null): ?>
-                                      
-                  <?php else: ?>
-                  <?php do{ ?>
+                    <?php
+                    if ($dateYear !== null) {
+                      $employeesStatement = $conn->prepare(
+                        'SELECT * FROM reportlist WHERE date_ordered = ? AND order_stat = 0'
+                      );
+                      $employeesStatement->bind_param('i', $dateYear);
+                      $employeesStatement->execute();
+                      $employees = $employeesStatement->get_result();
+                      while ($row = $employees->fetch_assoc()) {
+                    ?>
                   <tr>
                     <td><small><?php echo $row['order_number']; ?></small></td>
                     <td><small><?php echo $row['order_details']; ?></small></td>
                     <td><small><?php echo $row['order_quantity']; ?></small></td>
                     <td><small><?php echo $row['total_price']; ?></small></td>
                     <td><small><?php echo $row['date_ordered']; ?></small></td>
-                    <?php 
-                             if($row['option'] == '+') {
-                              $option = "TAKE-OUT";
-                             }elseif ($row['option']== '-'){
-                              $option = "DINE-IN";
-                             }
-                            ?>
-                            <td><small>
-                              <?php echo $option; ?>
-                            </small></td>
+                    <td><small><?php echo htmlspecialchars($row['order_option'], ENT_QUOTES, 'UTF-8'); ?></small></td>
                     <td>
-
-                      </form>
-
                       <form method="get" action="print1.php">
                         <input type="hidden" name="ordernum" value="<?php echo $row['order_number']; ?>">
                         <button type="submit" class="btn btn-warning">Print</button>
                       </form>
                     </td>
                   </tr>
-                  <?php }while($row = $employees->fetch_assoc()) ?><?php endif; ?>
+                    <?php
+                      }
+                    }
+                    ?>
                   </tbody>
                  
                 
@@ -292,35 +291,48 @@ include("header.php");
 }
   </style>
 
-                <?php  $sql = "SELECT order_details, SUM(total_price) AS total_price FROM reportlist WHERE DATE(date_ordered) = '$datefrom' GROUP BY order_details";
-            $result = $conn->query($sql); ?>
-            <h4>Product Sale<br> <?php echo $targetDate; ?></h4>
+                <?php
+                $result = null;
+                $totalSales = 0;
+                if ($dateYear !== null) {
+                  $salesStatement = $conn->prepare(
+                    'SELECT order_details, SUM(total_price) AS total_price
+                     FROM reportlist WHERE date_ordered = ? AND order_stat = 0
+                     GROUP BY order_details'
+                  );
+                  $salesStatement->bind_param('i', $dateYear);
+                  $salesStatement->execute();
+                  $result = $salesStatement->get_result();
+
+                  $totalStatement = $conn->prepare(
+                    'SELECT COALESCE(SUM(total_price), 0) AS total_sales
+                     FROM reportlist WHERE date_ordered = ? AND order_stat = 0'
+                  );
+                  $totalStatement->bind_param('i', $dateYear);
+                  $totalStatement->execute();
+                  $totalSales = (float) $totalStatement->get_result()->fetch_assoc()['total_sales'];
+                }
+                ?>
+            <h4>Product Sale<br><?php echo $dateYear === null ? '' : $dateYear; ?></h4>
 <div class="simple-bar-chart">
-  <?php  if ($result->num_rows > 0) {
+  <?php
+  if ($result && $totalSales > 0) {
                 while ($row = $result->fetch_assoc()) {
-                    $totalPrice = $row["total_price"];
+                    $totalPrice = (float) $row["total_price"];
+                    $percentage = min(100, ($totalPrice / $totalSales) * 100);
                     $orderDetails = $row["order_details"];
                     $randomColor = sprintf('#%06X', mt_rand(1, 0xFFFFFF));
-                    
-                   $sqlSum = "SELECT SUM(id) AS total_id FROM reportlist WHERE DATE(date_ordered) = '$datefrom'";
-                   $resultSum = $conn->query($sqlSum);
-                   $rowSum = $resultSum->fetch_assoc();
-                   $totalIdSum = $rowSum['total_id'];
-
-
-
-         
       ?>
 
-  <div class="item" style="--clr: <?= $randomColor ?>; --val: <?php echo $totalPrice / $totalIdSum; ?>">
-    <div class="label"><?php echo $orderDetails; ?></div>
-    <div class="value">&#8369 <?php echo $totalPrice  ?> </div>
+  <div class="item" style="--clr: <?php echo $randomColor; ?>; --val: <?php echo $percentage; ?>">
+    <div class="label"><?php echo htmlspecialchars($orderDetails, ENT_QUOTES, 'UTF-8'); ?></div>
+    <div class="value">&#8369 <?php echo $totalPrice; ?></div>
   </div>
   <?php
                 }
+            } elseif ($dateYear !== null) {
+              echo '<p class="text-muted">No sales data for this date.</p>';
             }
-
-            $conn->close();
             ?>
           </td>
         </tr>
@@ -374,8 +386,6 @@ include("header.php");
 <script src="../template/plugins/datatables-buttons/js/buttons.colVis.min.js"></script>
 <!-- AdminLTE App -->
 <script src="../template/dist/js/adminlte.min.js"></script>
-<!-- AdminLTE for demo purposes -->
-<script src="../template/dist/js/demo.js"></script>
 <!-- Page specific script -->
 <script>
   $(function () {
