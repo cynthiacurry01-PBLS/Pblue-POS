@@ -1,50 +1,70 @@
 <?php
-/* TODO (BACKEND TEAM) - cashier/cashier_tablepage.php  (former step0.php)
-   ---------------------------------------------------------------------
-   This page is FRONTEND-ONLY for now: every card below is sample markup.
-   The old PHP (connection/conn.php include, SQL queries, voice greeting) was
-   taken out so the design could be finished first. Keep a copy of the old
-   file (cashier_tablepage.php) to reuse its queries.
+declare(strict_types=1);
 
-   1. SESSION GUARD: at the very top, session_start() and require a valid
-      CASHIER session. If missing or wrong role, redirect to cashier_login.php
-      and exit. (Nothing protects this page right now.)
-   2. DATA: the old page only selected tables WHERE status = 'available'.
-      The new design shows FREE and OCCUPIED tables, so query ALL tables with:
-      display code (e.g. "UP - T1"), seats, status, area (Outside / Inside /
-      VIP Room / Room 5 ...), zone (Up / Down), and a sort order.
-   3. RENDER: replace the sample <li> cards with a loop that groups by area,
-      then zone. Copy the card markup from the FREE / OCCUPIED templates.
-      Escape every value with htmlspecialchars().
-   4. LINKS: only FREE cards are links (to step1.php?tblnum=...). The
-      sample passes the label text; pass the real table id/number instead.
-      step1.php must re-check on the server that the table is still free.
-   5. CASHIER NAME: replace "Poks Perez" with the logged-in cashier (session).
-   6. DATE/TIME: currently the device clock via JavaScript. Switch to server
-      time if the business needs it.
-   7. REMOVED from the old page (confirm with the owner before deleting for
-      good): "Order number list" card (follow-up / add-to-order), the voice
-      greeting, and counter cards (old table_number > 100, img/counter.png).
-   9. SIDE MENU (tap the cashier at top-left): Initial Cash is sample text.
-      Print the cashier's real initial cash from the session (escaped,
-      formatted like PHP number_format). "Tables" goes to this page.
-      "View Orders" points to cashier_vieworders.php, a PLACEHOLDER name:
-      create the page or change the link.
-  10. LOGOUT: the confirm button is a plain link to cashier_login.php, so
-      NOTHING is logged out yet. Replace it with a real logout handler that
-      destroys the session (unset $_SESSION, session_destroy(), expire the
-      session cookie) and then redirects to cashier_login.php. Prefer POST +
-      CSRF token over a plain GET link.
-  11. INFORMATION POPUP: Confirm currently sends tblnum, label, cust_name, pax,
-      age, sex by GET to cashier_menu.php. Replace with a POST handler that
-      validates, re-checks the table is still free, creates the order and saves
-      the customer info, then redirects to the menu. (See cashier_menu.php, item 3.)
-  12. Free cards keep href="step1.php?tblnum=...". The popup script only reads
-      the tblnum from that link, so keep ?tblnum= in the generated links
-      (or change the script to read a data-attribute instead).
-   8. LIVE STATUS: other cashiers will seat customers too. Decide whether the
-      page auto-refreshes (polling) or only updates on reload.
-*/
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+
+// 1. SESSION GUARD
+require_cashier_login();
+
+$cashier     = $_SESSION['cashier'];
+$cashierName = trim((string)$cashier['name']) !== '' ? (string)$cashier['name'] : (string)$cashier['username'];
+$initialCash = number_format((float)$cashier['initial_cash'], 2);
+$flash       = flash_get();
+
+// 2. DATA: every table, free or occupied, in floor-plan order
+$tables    = [];
+$loadError = '';
+try {
+    $tables = $pdo->query(
+        'SELECT table_number, code, seats, seats_label, area, zone, icon, status
+           FROM `tablenums`
+          ORDER BY sort_order, table_number'
+    )->fetchAll();
+} catch (PDOException $ex) {
+    error_log('Table list failed: ' . $ex->getMessage());
+    $loadError = 'Could not load the tables. Please refresh.';
+}
+
+// Group: area -> zone -> tables (order follows sort_order)
+$areas = [];
+foreach ($tables as $t) {
+    $areas[(string)$t['area']][(string)$t['zone']][] = $t;
+}
+
+// 3. RENDER helpers
+function render_table_card(array $t): void
+{
+    $free  = ($t['status'] === 'available');
+    $icon  = ($t['icon'] === 'ktv') ? 'icon-ktv' : 'icon-table';
+    $seats = ($t['seats_label'] !== null && $t['seats_label'] !== '')
+           ? (string)$t['seats_label']
+           : 'Table for ' . (int)$t['seats'];
+
+    $inner = '<svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#' . $icon . '"></use></svg>'
+           . '<span class="cc-table__text">'
+           . '<span class="cc-table__name">' . e((string)$t['code']) . '</span>'
+           . '<span class="cc-table__seats">' . e($seats) . '</span>'
+           . '</span>'
+           . '<span class="cc-table__status">' . ($free ? 'Free' : 'Occupied') . '</span>';
+
+    if ($free) {
+        // 4. Only FREE cards are links. tblnum = the real table number.
+        echo '<li><a class="cc-table cc-table--free" href="step1.php?tblnum=' . (int)$t['table_number'] . '">'
+           . $inner . '</a></li>' . "\n";
+    } else {
+        echo '<li><div class="cc-table cc-table--busy">' . $inner . '</div></li>' . "\n";
+    }
+}
+
+function render_grid(array $rows): void
+{
+    echo '<ul class="cc-grid" role="list">' . "\n";
+    foreach ($rows as $t) {
+        render_table_card($t);
+    }
+    echo '</ul>' . "\n";
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -107,435 +127,50 @@
         </span>
         <span class="cc-bar__who">
           <span class="cc-bar__role">Current Cashier</span>
-          <!-- BACKEND TODO: print the logged-in cashier's name from the session (escaped) -->
-          <span class="cc-bar__name">Poks Perez</span>
+          <span class="cc-bar__name"><?= e($cashierName) ?></span>
         </span>
         <span class="cc-visually-hidden">(open menu)</span>
       </button>
 
       <img class="cc-bar__logo" src="../assets/00_Branding_extra/Cynthia_Curry_Logo.png" alt="Cynthia Curry Japanese Cuisine">
 
-      <!-- BACKEND TODO (optional): this uses the device clock via the script at the bottom -->
+      <!-- Server time (the script at the bottom keeps it ticking) -->
       <div class="cc-bar__clock">
-        <p>Date: <span id="cc-date">11/12/2029</span></p>
-        <p id="cc-time">1:45:00 PM</p>
+        <p>Date: <span id="cc-date"><?= e(date('n/j/Y')) ?></span></p>
+        <p id="cc-time"><?= e(date('g:i:s A')) ?></p>
       </div>
     </header>
 
     <main class="cc-main">
       <h1 class="cc-visually-hidden">Choose a table</h1>
 
-      <!-- BACKEND TODO: everything from here down to </main> is SAMPLE DATA.
-           Generate each area / zone / card from the database.
+      <?php if ($flash !== '' || $loadError !== ''): ?>
+        <p class="cc-flash" role="alert"
+           style="margin:0 0 16px;padding:12px 16px;border-radius:8px;background:#fdecea;color:#8a1c14;font-weight:600;">
+          <?= e($flash !== '' ? $flash : $loadError) ?>
+        </p>
+      <?php endif; ?>
 
-           CARD TEMPLATES (copy these in your loop):
+      <?php if (!$areas && $loadError === ''): ?>
+        <p>No tables have been set up yet.</p>
+      <?php endif; ?>
 
-           FREE (clickable):
-             <li><a class="cc-table cc-table--free" href="step1.php?tblnum=TABLE_ID">
-               [icon] <span class="cc-table__name">CODE</span>
-               <span class="cc-table__seats">Table for N</span>
-               <span class="cc-table__status">Free</span></a></li>
+      <?php $ai = 0; foreach ($areas as $areaName => $zones): $ai++; $aid = 'area-' . $ai; ?>
+      <section class="cc-area" aria-labelledby="<?= $aid ?>">
+        <h2 class="cc-area__title" id="<?= $aid ?>"><?= e((string)$areaName) ?></h2>
 
-           OCCUPIED (NOT clickable):
-             <li><div class="cc-table cc-table--busy"> ...same inside...
-               <span class="cc-table__status">Occupied</span></div></li>
-      -->
-
-      <section class="cc-area" aria-labelledby="area-outside">
-        <h2 class="cc-area__title" id="area-outside">Outside</h2>
-
-        <div class="cc-zone">
-          <h3 class="cc-zone__title" id="zone-up">Up</h3>
-          <ul class="cc-grid" role="list">
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=UP-T1">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">UP - T1</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=UP-T2">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">UP - T2</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">UP - T3</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="cc-zone">
-          <h3 class="cc-zone__title" id="zone-down">Down</h3>
-          <ul class="cc-grid" role="list">
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=DN-T1">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">DN - T1</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=DN-T2">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">DN - T2</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">DN - T3</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">DN - T4</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=DN-T5">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">DN - T5</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-          </ul>
-        </div>
+        <?php $zi = 0; foreach ($zones as $zoneName => $rows): ?>
+          <?php if ((string)$zoneName !== ''): $zi++; $zid = 'zone-' . $ai . '-' . $zi; ?>
+            <div class="cc-zone">
+              <h3 class="cc-zone__title" id="<?= $zid ?>"><?= e((string)$zoneName) ?></h3>
+              <?php render_grid($rows); ?>
+            </div>
+          <?php else: ?>
+            <?php render_grid($rows); ?>
+          <?php endif; ?>
+        <?php endforeach; ?>
       </section>
-
-      <section class="cc-area" aria-labelledby="area-inside">
-        <h2 class="cc-area__title" id="area-inside">Inside</h2>
-          <ul class="cc-grid" role="list">
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T1</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T2">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T2</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T3">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T3</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T4">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T4</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T5</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T6</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T7">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T7</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T8</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T9">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T9</span>
-                <span class="cc-table__seats">Table for 4</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=IN-T10">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">IN - T10</span>
-                <span class="cc-table__seats">Table for 10</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-          </ul>
-      </section>
-
-      <section class="cc-area" aria-labelledby="area-vip">
-        <h2 class="cc-area__title" id="area-vip">VIP Room</h2>
-          <ul class="cc-grid" role="list">
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=VIP-T1">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">VIP - T1</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=VIP-T2">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">VIP - T2</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">VIP - T3</span>
-                <span class="cc-table__seats">Table for 2</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-          </ul>
-      </section>
-
-      <section class="cc-area" aria-labelledby="area-r5">
-        <h2 class="cc-area__title" id="area-r5">Room 5 - KTV Room</h2>
-          <ul class="cc-grid" role="list">
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T1</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R5-T2">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T2</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R5-T3">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T3</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R5-T4">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T4</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T5</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R5 - T6</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-          </ul>
-      </section>
-
-      <section class="cc-area" aria-labelledby="area-r6">
-        <h2 class="cc-area__title" id="area-r6">Room 6 - KTV Room</h2>
-          <ul class="cc-grid" role="list">
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T1</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T2</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R6-T3">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T3</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R6-T4">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T4</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T5</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R6-T6">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T6</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-            <li>
-              <a class="cc-table cc-table--free" href="step1.php?tblnum=R6-T7">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-table"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">R6 - T7</span>
-                <span class="cc-table__seats">Table for 6</span>
-              </span>
-              <span class="cc-table__status">Free</span>
-              </a>
-            </li>
-          </ul>
-      </section>
-
-      <section class="cc-area" aria-labelledby="area-r8">
-        <h2 class="cc-area__title" id="area-r8">Room 8</h2>
-          <ul class="cc-grid" role="list">
-            <li>
-              <div class="cc-table cc-table--busy">
-              <svg class="cc-table__icon" aria-hidden="true" focusable="false"><use href="#icon-ktv"></use></svg>
-              <span class="cc-table__text">
-                <span class="cc-table__name">KTV ROOM</span>
-                <span class="cc-table__seats">15 - 20 Pax</span>
-              </span>
-              <span class="cc-table__status">Occupied</span>
-              </div>
-            </li>
-          </ul>
-      </section>
+      <?php endforeach; ?>
     </main>
 
     <!-- ================= SIDE MENU (slides in from the left) =================
@@ -552,20 +187,18 @@
           </span>
           <div class="cc-bar__who">
             <span class="cc-bar__role">Current Cashier</span>
-            <!-- BACKEND TODO: same cashier name from the session -->
-            <span class="cc-drawer__name">Poks Perez</span>
+            <span class="cc-drawer__name"><?= e($cashierName) ?></span>
           </div>
         </div>
 
-        <!-- BACKEND TODO: real initial cash from the session (escaped, number_format) -->
-        <p class="cc-drawer__cash">Initial Cash: &#8369;123,456.00</p>
+        <p class="cc-drawer__cash">Initial Cash: &#8369;<?= e($initialCash) ?></p>
 
         <nav class="cc-drawer__nav" aria-label="Cashier pages">
           <a href="cashier_tablepage.php" aria-current="page">
             <svg class="cc-icon" aria-hidden="true" focusable="false"><use href="#icon-menu"></use></svg>
             Tables
           </a>
-          <!-- BACKEND TODO: cashier_vieworders.php is a PLACEHOLDER page name -->
+          <!-- cashier_vieworders.php is a PLACEHOLDER page name: create it or change this link -->
           <a href="cashier_vieworders.php">
             <svg class="cc-icon" aria-hidden="true" focusable="false"><use href="#icon-cart"></use></svg>
             View Orders
@@ -585,21 +218,20 @@
         <p class="cc-confirm__text" id="cc-confirm-text">You will be returned to the login screen.</p>
         <div class="cc-confirm__actions">
           <button type="button" class="cc-btn-ghost" id="cc-confirm-cancel" autofocus>Cancel</button>
-          <!-- BACKEND TODO: change this href to the real logout handler that
-               destroys the session, then redirects to cashier_login.php.
-               For now it only navigates (nobody is really logged out). -->
-          <a class="cc-btn-danger" href="cashier_login.php">Yes, log out</a>
+          <!-- Real logout: POST + CSRF token (display:contents keeps the button layout unchanged) -->
+          <form method="post" action="logout.php" style="display:contents">
+            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <button type="submit" class="cc-btn-danger">Yes, log out</button>
+          </form>
         </div>
       </div>
     </dialog>
 
     <!-- ================= CUSTOMER INFORMATION (opens when a FREE table card is tapped) ================= -->
 <dialog class="cc-info" id="cc-info" aria-labelledby="cc-info-title">
-  <!-- BACKEND TODO: now a plain GET to cashier_menu.php. Change to method="post"
-       to a handler that validates, checks the table is still free, creates the
-       order, saves the customer info, then redirects to cashier_menu.php.
-       Add a CSRF token. See the TODO list in cashier_menu.php (item 3). -->
-  <form class="cc-info__form" id="cc-info-form" method="get" action="cashier_menu.php" autocomplete="off">
+  <form class="cc-info__form" id="cc-info-form" method="post" action="cashier_start_order.php" autocomplete="off">
+    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+
     <div class="cc-info__head">
       <h2 class="cc-info__title" id="cc-info-title">INFORMATION</h2>
       <button type="button" class="cc-info__close" id="cc-info-close" aria-label="Close">
@@ -609,7 +241,6 @@
 
     <p class="cc-info__table">Table: <span id="cc-info-table"></span></p>
     <input type="hidden" name="tblnum" id="cc-info-tblnum">
-    <input type="hidden" name="label" id="cc-info-label">
 
     <div class="cc-info__field">
       <label for="cc-info-name">Customer Name:</label>
@@ -624,25 +255,20 @@
     <div class="cc-info__row">
       <div class="cc-info__field">
         <label for="cc-info-age">Age:</label>
-        <!-- BACKEND TODO: age brackets are a guess. Switch to exact age if the database stores it. -->
         <select class="cc-info__select" id="cc-info-age" name="age" required>
           <option value="" selected disabled></option>
-          <option>Under 13</option>
-          <option>13-17</option>
-          <option>18-24</option>
-          <option>25-34</option>
-          <option>35-44</option>
-          <option>45-54</option>
-          <option>55-64</option>
-          <option>65+</option>
+          <?php foreach (CUSTOMER_AGE_GROUPS as $g): ?>
+            <option><?= e($g) ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="cc-info__field">
         <label for="cc-info-sex">Sex:</label>
         <select class="cc-info__select" id="cc-info-sex" name="sex" required>
           <option value="" selected disabled></option>
-          <option>Male</option>
-          <option>Female</option>
+          <?php foreach (CUSTOMER_SEX as $s): ?>
+            <option><?= e($s) ?></option>
+          <?php endforeach; ?>
         </select>
       </div>
     </div>
@@ -654,14 +280,16 @@
   </div>
 
   <script>
-    // Live clock (device time). BACKEND TODO: swap for server time if needed.
+    // Live clock, based on SERVER time (so a wrong tablet clock doesn't matter).
     (function () {
       var d = document.getElementById('cc-date');
       var t = document.getElementById('cc-time');
+      var offset = <?= (int)round(microtime(true) * 1000) ?> - Date.now();
+      var tz = <?= json_encode(date_default_timezone_get()) ?>;
       function tick() {
-        var now = new Date();
-        d.textContent = now.toLocaleDateString('en-US');
-        t.textContent = now.toLocaleTimeString('en-US');
+        var now = new Date(Date.now() + offset);
+        d.textContent = now.toLocaleDateString('en-US', { timeZone: tz });
+        t.textContent = now.toLocaleTimeString('en-US', { timeZone: tz });
       }
       tick();
       setInterval(tick, 1000);
@@ -715,7 +343,6 @@
         form.reset();
         confirmBtn.disabled = false;
         document.getElementById('cc-info-tblnum').value = tblnum;
-        document.getElementById('cc-info-label').value = label;
         document.getElementById('cc-info-table').textContent = label;
         dlg.showModal();
       });
@@ -726,6 +353,30 @@
       dlg.addEventListener('close', function () { form.reset(); });
       // Stop double taps from creating two orders
       form.addEventListener('submit', function () { confirmBtn.disabled = true; });
+    })();
+  </script>
+
+  <script>
+    // Live status: re-load the table grid every 10 s so tables taken by other
+    // cashiers show up. Paused while a popup is open or the tab is hidden.
+    (function () {
+      var main = document.querySelector('.cc-main');
+
+      function refresh() {
+        if (document.hidden || document.querySelector('dialog[open]')) return;
+        fetch(window.location.pathname + window.location.search, { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) {
+            if (r.redirected && r.url.indexOf('cashier_login.php') !== -1) { window.location.href = r.url; return null; }
+            return r.ok ? r.text() : null;
+          })
+          .then(function (html) {
+            if (!html) return;
+            var fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('.cc-main');
+            if (fresh && !document.querySelector('dialog[open]')) main.innerHTML = fresh.innerHTML;
+          })
+          .catch(function () { /* offline: try again next tick */ });
+      }
+      setInterval(refresh, 10000);
     })();
   </script>
 </body>
