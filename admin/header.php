@@ -34,6 +34,10 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
   <link rel="stylesheet" href="../template/plugins/daterangepicker/daterangepicker.css">
   <!-- summernote -->
   <link rel="stylesheet" href="../template/plugins/summernote/summernote-bs4.min.css">
+  <?php if (!empty($bodyClass)) { ?>
+  <!-- Shared redesigned admin shell (sidebar, top bar, Log-out pill) -->
+  <link rel="stylesheet" href="../assets/css/admin-shell.css">
+  <?php } ?>
   <?php if (!empty($pageCss)) { ?>
   <!-- Page-specific stylesheet: set $pageCss before including this file -->
   <link rel="stylesheet" href="<?php echo htmlspecialchars($pageCss, ENT_QUOTES, 'UTF-8'); ?>">
@@ -62,7 +66,7 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
     </ul>
   </nav>
   <!-- /.navbar -->
-
+    <?php $currentPage = basename($_SERVER['PHP_SELF']); ?>
     <!-- Main Sidebar Container -->
   <aside class="main-sidebar sidebar-dark-primary elevation-4">
 
@@ -96,13 +100,13 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
         <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
 
           <li class="nav-item">
-            <a href="admin_dashboard.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) === 'admin_dashboard.php') ? 'active' : ''; ?>">
+            <a href="admin_dashboard.php" class="nav-link <?php echo ($currentPage === 'admin_dashboard.php') ? 'active' : ''; ?>">
               <i class="nav-icon fas fa-chart-line"></i>
               <p>Dashboard</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="user.php" class="nav-link">
+            <a href="user.php" class="nav-link <?php echo in_array($currentPage, ['user.php', 'edituser.php', 'adduser.php'], true) ? 'active' : ''; ?>">
               <i class="nav-icon fas fa-users"></i>
               <p>Users</p>
             </a>

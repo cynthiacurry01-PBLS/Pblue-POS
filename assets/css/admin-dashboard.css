@@ -1,74 +1,9 @@
 /* ==========================================================
    assets/css/admin-dashboard.css
-   Admin dashboard only. Everything is scoped under body.ad-page
-   so the other (not yet redesigned) admin pages are untouched.
+   Dashboard page only. The shared sidebar/top bar/Log-out pill
+   now live in admin-shell.css (loaded by header.php).
    ========================================================== */
 @import url("theme.css");
-
-body.ad-page { font-family: var(--font); color: var(--ink-900); }
-body.ad-page .content-wrapper { background: var(--surface-alt); }
-
-/* ---------- Top bar ---------- */
-body.ad-page .main-header { background: var(--surface); border-bottom: 0; min-height: 64px; }
-body.ad-page .ad-date {
-  display: flex; align-items: center; padding-right: 16px;
-  font-size: clamp(16px, 2vw, 24px); color: var(--ink-900);
-}
-/* Desktop: sidebar is always open, so no hamburger.
-   Phones keep it (otherwise there is no way to open the menu). */
-@media (min-width: 992px) {
-  body.ad-page .main-header .navbar-nav:first-child { display: none; }
-}
-
-/* ---------- Sidebar shell ---------- */
-body.ad-page .main-sidebar {
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-  box-shadow: none !important;           /* AdminLTE's .elevation-4 uses !important */
-}
-body.ad-page .main-sidebar .brand-link {
-  display: flex; align-items: center; height: 88px; padding: 0 20px; border-bottom: 0;
-}
-body.ad-page .ad-brand__logo { height: 80px; width: auto; max-width: 100%; }
-
-/* Menu scroll area sits between the logo (88px) and the Log-out pill (72px) */
-body.ad-page .main-sidebar .sidebar { height: calc(100% - 88px - 72px); overflow-x: hidden; }
-body.ad-page .main-sidebar .os-scrollbar-horizontal { display: none; }
-
-/* "Administrator" label: dark and readable */
-body.ad-page .main-sidebar .user-panel { border-bottom: 1px solid var(--line); }
-body.ad-page .main-sidebar .user-panel .info a { color: var(--ink-900); font-size: 15px; font-weight: 600; }
-body.ad-page .main-sidebar .form-inline { display: none; }   /* search is not in the Figma */
-
-/* ---------- Menu links ----------
-   AdminLTE paints text WHITE on hover/focus/open (made for a dark sidebar).
-   White on our white sidebar looks like "opacity 0", so every state is pinned to dark text. */
-body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link,
-body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link:focus,
-body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link {
-  color: var(--ink-900); background: transparent; box-shadow: none;
-  font-size: 15px; font-weight: 600; border-radius: 10px; padding: 10px 12px;
-  transition: background-color .15s;
-}
-body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link:focus,
-body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link {
-  background: var(--surface-alt);
-}
-/* Active item goes last so it wins over hover */
-body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link.active,
-body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link.active {
-  background: #FFE3D2; color: var(--brand-ink);
-}
-
-/* ---------- Log-out pill (bottom of the sidebar) ---------- */
-body.ad-page .ad-logout { position: absolute; left: 16px; right: 16px; bottom: 16px; }
-body.ad-page .ad-logout__btn {
-  display: block; padding: 9px 12px; border-radius: 999px;
-  background: var(--danger); color: #fff; text-align: center; text-decoration: none;
-  font-size: 15px; font-weight: 600; transition: background-color .15s;
-}
-body.ad-page .ad-logout__btn:hover,
-body.ad-page .ad-logout__btn:focus { background: var(--danger-hover); color: #fff; text-decoration: none; }
 
 /* ---------- Page ---------- */
 .ad-dash { padding: 24px 0 48px; }
