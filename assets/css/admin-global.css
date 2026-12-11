@@ -1,0 +1,6 @@
+/* Behavior shared by every page that uses admin/header.php. */
+.main-header {
+  position: sticky;
+  top: 0;
+  z-index: 1037;
+}

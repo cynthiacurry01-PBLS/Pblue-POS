@@ -55,8 +55,39 @@
 
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/cashier_common.php';
 
 require_cashier_login();
+
+// EDIT MODE: cashier_orderdetails.php opens this page with ?order=ORDER_NUMBER.
+// Only this cashier's PENDING orders can be edited.
+$editing = false;
+if (isset($_GET['order'])) {
+    $editNo = strtoupper(trim((string)$_GET['order']));
+    $editTable = 0;
+    if (preg_match('/^[A-Z]{3}[0-9]{3}$/', $editNo)
+        && cc_order_belongs_to($pdo, $editNo, (int)$_SESSION['cashier']['id'])) {
+        $q = $pdo->prepare('SELECT MIN(table_number) AS t, MAX(order_stat) AS s, MIN(order_stat) AS s2 FROM `orderlist` WHERE order_number = ?');
+        $q->execute([$editNo]);
+        $r = $q->fetch();
+        if ($r && (int)$r['s'] === CC_ORDER_PENDING && (int)$r['s2'] === CC_ORDER_PENDING) {
+            $editTable = (int)$r['t'];
+        }
+    }
+    if ($editTable < 1) {
+        header('Location: cashier_vieworders.php');
+        exit;
+    }
+    $_SESSION['current_order'] = [
+        'order_number' => $editNo,
+        'table_number' => $editTable,
+        'editing'      => true,
+    ];
+    $editing = true;
+} elseif (!empty($_SESSION['current_order']['editing'])) {
+    // Left edit mode without saving: forget it.
+    unset($_SESSION['current_order']);
+}
 
 // Make sure there is an active order.
 if (
@@ -69,6 +100,19 @@ if (
 
 $orderNumber = $_SESSION['current_order']['order_number'];
 $tableNumber = $_SESSION['current_order']['table_number'];
+
+// If this order was already checked out or cancelled, it is no longer "active":
+// forget it and send the cashier back to the tables.
+$chk = $pdo->prepare(
+    "SELECT COUNT(*) FROM `orderlist`
+      WHERE order_number = ? AND (order_details <> '' OR order_stat <> 0)"
+);
+$chk->execute([(string)$orderNumber]);
+if (!$editing && (int)$chk->fetchColumn() > 0) {
+    unset($_SESSION['current_order']);
+    header('Location: cashier_tablepage.php');
+    exit;
+}
 
 // Keep MySQLi for displaying menu products.
 include_once __DIR__ . '/../connection/conn.php';
@@ -119,8 +163,30 @@ function cm_product_image(string $storedPic): string
 }
 
 // TODO (BACKEND): replace with the validated order from the database (see 3 and 4).
-$tblnum = isset($_GET['tblnum']) ? $_GET['tblnum'] : '';
-$label  = isset($_GET['label']) && $_GET['label'] !== '' ? $_GET['label'] : $tblnum;
+// Table label comes from the database (not from the URL).
+$q = $pdo->prepare('SELECT code FROM `tablenums` WHERE table_number = ? LIMIT 1');
+$q->execute([(int)$tableNumber]);
+$label = (string)($q->fetchColumn() ?: '');
+
+// In edit mode, start with the items already saved on the order.
+$initialCart = [];
+if ($editing) {
+    $lines = $pdo->prepare("SELECT order_details, order_quantity FROM `orderlist` WHERE order_number = ? AND order_details <> '' ORDER BY id");
+    $lines->execute([(string)$orderNumber]);
+    $prod = $pdo->prepare("SELECT id, product_name, product_price FROM `product` WHERE product_name = ? AND status = 'enabled' LIMIT 1");
+    foreach ($lines->fetchAll() as $l) {
+        $prod->execute([(string)$l['order_details']]);
+        $pr = $prod->fetch();
+        if ($pr) {
+            $initialCart[] = [
+                'id'    => (string)$pr['id'],
+                'name'  => (string)$pr['product_name'],
+                'price' => (float)$pr['product_price'],
+                'qty'   => max(1, min(50, (int)$l['order_quantity'])),
+            ];
+        }
+    }
+}
 
 // Same rules as the old page: enabled products whose type matches a category,
 // grouped in category order.
@@ -156,7 +222,7 @@ $products = $conn->query($sql) or die($conn->error);
     <!-- Top bar: white background, does not scroll -->
     <header class="cm-bar">
       <!-- BACKEND TODO: see 7 (does leaving cancel the order?) -->
-      <a class="cm-back" href="cashier_tablepage.php">
+      <a class="cm-back" href="<?= $editing ? 'cashier_orderdetails.php?order=' . rawurlencode((string)$orderNumber) : 'cashier_tablepage.php' ?>">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4L7 12l8 8"></path></svg>
         Back
       </a>
@@ -239,7 +305,7 @@ $products = $conn->query($sql) or die($conn->error);
       var list = document.getElementById('cm-orders');
       var totalEl = document.getElementById('cm-total');
       var checkoutBtn = document.getElementById('cm-checkout');
-      var cart = []; // [{ id, name, price, qty }]
+      var cart = <?= json_encode($initialCart, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>; // [{ id, name, price, qty }]
 
       function findLine(id) {
         for (var i = 0; i < cart.length; i++) {

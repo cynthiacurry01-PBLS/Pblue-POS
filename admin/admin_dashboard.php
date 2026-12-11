@@ -17,15 +17,6 @@ function adDelta($v) {
   return ($v >= 0 ? '+ ' : '- ') . $n . '%';
 }
 
-$overview = [
-  ['label' => 'Users',      'icon' => 'fa-users',         'href' => 'user.php',     'count' => adCount($pdo, 'user')],
-  ['label' => 'Products',   'icon' => 'fa-list-ul',       'href' => 'products.php', 'count' => adCount($pdo, 'product')],
-  ['label' => 'Categories', 'icon' => 'fa-th-list',       'href' => 'category.php', 'count' => adCount($pdo, 'category')],
-  ['label' => 'Orders',     'icon' => 'fa-shopping-cart', 'href' => 'orders.php',   'count' => adCount($pdo, 'orderlist')],
-  ['label' => 'Tables',     'icon' => 'fa-bookmark',      'href' => 'table.php',    'count' => adCount($pdo, 'tablenums')],
-  ['label' => 'Reports',    'icon' => 'fa-chart-bar',     'href' => 'report.php',   'count' => null],
-];
-
 /* TODO(Backend): SAMPLE DATA copied from the Figma. Replace this with real per-branch queries:
      - sales / orders: totals for TODAY per branch (needs a branch column or branch-specific tables)
      - sales_delta / orders_delta: % change vs YESTERDAY (positive or negative number)
@@ -63,19 +54,6 @@ $overview = [
   <section class="content">
     <div class="container-fluid ad-dash">
       <h1 class="sr-only">Dashboard</h1>
-
-      <!-- Overview: the preserved counts -->
-      <nav class="ad-overview" aria-label="System overview">
-        <?php foreach ($overview as $item) { ?>
-          <a class="ad-stat" href="<?php echo $item['href']; ?>">
-            <i class="fas <?php echo $item['icon']; ?>"></i>
-            <span class="ad-stat__value">
-              <?php echo $item['count'] === null ? '<i class="fas fa-arrow-right"></i>' : $item['count']; ?>
-            </span>
-            <span class="ad-stat__label"><?php echo $item['label']; ?></span>
-          </a>
-        <?php } ?>
-      </nav>
 
       <!-- Branch panels -->
       <div class="ad-branches">

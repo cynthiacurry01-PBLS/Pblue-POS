@@ -1,0 +1,156 @@
+/* ==========================================================
+   assets/css/admin-reports.css
+   Reports list (report.php) and one day's details (report_details.php).
+   Shared sidebar/top bar live in admin-shell.css.
+   Values mirror admin-users.css / admin-products.css so the pages match.
+   ========================================================== */
+@import url("theme.css");
+
+body.ad-page {
+  --ar-open: #1F5EFF;            /* Figma's blue Open button (same blue as Edit) */
+  --ar-open-hover: #1749C9;
+}
+
+/* ---------- Fixed-height page: only the list scrolls ---------- */
+body.ar-body .wrapper { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+body.ar-body .content-wrapper {
+  flex: 1 1 auto; min-height: 0 !important; height: auto !important;   /* AdminLTE sets min-height from JS */
+  display: flex; flex-direction: column; overflow: hidden;
+}
+body.ar-body .content-wrapper > .content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+body.ar-body .main-header,
+body.ar-body .main-footer { flex: none; }
+
+.ar-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 24px 12px 16px; }
+
+/* ---------- Toolbar ---------- */
+.ar-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.ar-title { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.ar-filter { position: relative; display: flex; align-items: center; gap: 14px; margin: 0; }
+.ar-period { font-size: 15px; font-weight: 600; color: var(--ink-900); }
+
+.ar-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 24px; border: 1px solid transparent; border-radius: 999px;
+  font: 700 14px/1 var(--font); cursor: pointer; transition: background-color .15s;
+}
+.ar-pill--primary { background: var(--brand); color: #fff; }
+.ar-pill--primary:hover, .ar-pill--primary:focus { background: var(--brand-hover); color: #fff; }
+.ar-pill:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+
+/* Month list under the Select Date button */
+.ar-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; min-width: 200px; max-height: 280px; overflow-y: auto;
+  margin: 0; padding: 6px; list-style: none; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop);
+}
+.ar-menu[hidden] { display: none; }
+.ar-menu a { display: block; padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--ink-900); text-decoration: none; }
+.ar-menu a:hover, .ar-menu a:focus { background: var(--brand-tint); color: var(--brand-ink); text-decoration: none; outline: none; }
+.ar-menu a.is-current { background: var(--brand-tint); color: var(--brand-ink); font-weight: 600; }
+
+/* Search pill (details page) */
+.ar-search {
+  display: flex; align-items: center; width: min(100%, 360px); height: 40px; margin: 0; padding: 3px;
+  background: var(--surface); border: 2px solid var(--brand); border-radius: 999px;
+}
+.ar-search:focus-within { box-shadow: 0 0 0 3px var(--brand-ring); }
+.ar-search__input {
+  flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; background: transparent;
+  font: 400 15px var(--font); color: var(--ink-900); outline: none; box-shadow: none;
+  -webkit-appearance: none; appearance: none;
+}
+.ar-search__btn {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px;
+  border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer;
+}
+.ar-search__btn:hover { background: var(--brand-hover); }
+.ar-search__btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+
+/* Messages */
+.ar-page .alert { flex: none; border: 1px solid; border-radius: var(--radius-sm); font-size: 14px; padding: 10px 40px 10px 14px; }
+.ar-page .alert-success { background: var(--success-tint); color: var(--success-ink); border-color: var(--success); }
+.ar-page .alert-danger  { background: var(--danger-tint);  color: var(--danger-ink);  border-color: var(--danger); }
+.ar-page .alert .close  { padding: 8px 12px; color: inherit; }
+
+/* ---------- List card (fills the rest of the screen, rows scroll inside) ---------- */
+.ar-card {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 16px; box-shadow: 0 1px 4px rgba(20, 18, 16, .08); overflow: hidden;
+}
+.ar-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+
+/* ---------- Reports list: one rounded card per day ---------- */
+.ar-table { min-width: 680px; padding-bottom: 8px; font-size: 14px; color: var(--ink-900); }
+.ar-head, .ar-row { display: grid; align-items: center; column-gap: 16px; grid-template-columns: minmax(150px, 2fr) minmax(110px, 1.4fr) minmax(120px, 1.4fr) minmax(170px, auto); }
+.ar-head {
+  position: sticky; top: 0; z-index: 2; margin-bottom: 8px; padding: 14px 28px;
+  background: var(--brand-tint); font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.ar-item { margin: 0 12px 8px; background: var(--surface); border-radius: 12px; box-shadow: 0 1px 4px rgba(20, 18, 16, .14); overflow: hidden; }
+.ar-row { padding: 8px 16px; min-height: 48px; }
+.ar-date { font-weight: 500; }
+.ar-num { font-variant-numeric: tabular-nums; }
+.ar-empty { margin: 0; padding: 48px 16px; text-align: center; color: var(--ink-400); }
+
+/* Open / Print pills (both are links) */
+.ar-actions { display: flex; align-items: center; gap: 8px; }
+.ar-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 28px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px;
+  font: 600 12px/1 var(--font); text-decoration: none; cursor: pointer; transition: background-color .15s, color .15s;
+}
+.ar-btn:hover, .ar-btn:focus { text-decoration: none; }
+.ar-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+.ar-btn--open { background: var(--ar-open); color: #fff; min-width: 64px; }
+.ar-btn--open:hover, .ar-btn--open:focus { background: var(--ar-open-hover); color: #fff; }
+.ar-btn--print { background: var(--surface); border-color: var(--brand); color: var(--brand-ink); }
+.ar-btn--print:hover, .ar-btn--print:focus { background: var(--brand-tint); color: var(--brand-ink); }
+
+/* ---------- Details page: small Back link in the top bar, no sidebar (Figma) ---------- */
+body.ar-detail .main-sidebar { display: none; }
+body.ar-detail .main-header,
+body.ar-detail .content-wrapper,
+body.ar-detail .main-footer { margin-left: 0 !important; }
+/* admin-shell.css hides the first navbar list on desktop (hamburger); the Back link must stay */
+body.ad-page.ar-detail .main-header .navbar-nav.ad-back-nav { display: flex; }
+body.ad-page .main-header .ad-back {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; margin-left: 6px;
+  font-size: 14px; font-weight: 600; color: var(--ink-900); border-radius: 999px; transition: background-color .15s;
+}
+body.ad-page .main-header .ad-back i { font-size: 12px; }
+body.ad-page .main-header .ad-back:hover,
+body.ad-page .main-header .ad-back:focus { background: var(--surface-alt); color: var(--ink-900); }
+body.ad-page .main-header .ad-back:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-ring); }
+
+/* ---------- Details table (same look as the Products table) ---------- */
+.ar-dtable { width: 100%; min-width: 720px; margin: 0; border-collapse: separate; border-spacing: 0; font-size: 14px; color: var(--ink-900); }
+.ar-dtable thead th {
+  position: sticky; top: 0; z-index: 2; padding: 14px 16px; border: 0; background: var(--brand-tint);
+  font-size: 14px; font-weight: 600; text-align: left; white-space: nowrap;
+}
+.ar-dtable tbody td { padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ar-dtable tbody tr:last-child td { border-bottom: 0; }
+.ar-dtable tbody tr:hover td { background: var(--surface-alt); }
+.ar-dtable tbody tr[hidden] { display: none; }
+.ar-dtable .ar-col-img { width: 20%; text-align: center; }
+.ar-thumb { display: block; width: 64px; height: 48px; margin: 0 auto; object-fit: cover; border-radius: 10px; background: var(--surface-alt); }
+.ar-dtable .ar-empty-row td { padding: 48px 16px; text-align: center; color: var(--ink-400); }
+.ar-dtable .ar-empty-row:hover td { background: transparent; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 575.98px) {
+  .ar-filter { width: 100%; justify-content: space-between; }
+  .ar-search { width: 100%; }
+}
+
+/* ---------- Print (details page) ---------- */
+@media print {
+  body.ar-detail .main-header, body.ar-detail .main-footer, body.ar-detail .ar-search, body.ar-detail .preloader { display: none !important; }
+  body.ar-detail .wrapper, body.ar-detail .content-wrapper, body.ar-detail .content, body.ar-detail .ar-page,
+  body.ar-detail .ar-card, body.ar-detail .ar-scroll {
+    display: block; height: auto !important; min-height: 0 !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; box-shadow: none;
+  }
+  body.ar-detail .ar-toolbar { margin: 0 0 12px; }
+  body.ar-detail .ar-dtable thead th { position: static; }
+}

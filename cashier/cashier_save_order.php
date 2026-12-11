@@ -1,4 +1,3 @@
-
 <?php
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
@@ -102,15 +101,34 @@ try {
     $orderQuery->execute([$orderNumber, (string)$tableNumber]);
     $orderRows = $orderQuery->fetchAll(PDO::FETCH_ASSOC);
 
-    // A newly created order should have exactly one empty placeholder row.
-    if (count($orderRows) !== 1 ||
-        $orderRows[0]['order_details'] !== '' ||
-        (int)$orderRows[0]['order_quantity'] !== 0) {
-        $pdo->rollBack();
-        save_order_response(false, 'This order has already been saved or is not ready for checkout.');
-    }
+    $editing = !empty($_SESSION['current_order']['editing']);
 
-    $placeholder = $orderRows[0];
+    if ($editing) {
+        // EDIT MODE: the order must exist and still be PENDING on every line.
+        if (!$orderRows) {
+            $pdo->rollBack();
+            save_order_response(false, 'This order could not be found.');
+        }
+        foreach ($orderRows as $r) {
+            if ((int)$r['order_stat'] !== CC_ORDER_PENDING) {
+                $pdo->rollBack();
+                save_order_response(false, 'Only pending orders can be edited.');
+            }
+        }
+        $placeholder = [
+            'date_ordered' => $orderRows[0]['date_ordered'],
+            'order_option' => $orderRows[0]['order_option'],
+        ];
+    } else {
+        // A newly created order should have exactly one empty placeholder row.
+        if (count($orderRows) !== 1 ||
+            $orderRows[0]['order_details'] !== '' ||
+            (int)$orderRows[0]['order_quantity'] !== 0) {
+            $pdo->rollBack();
+            save_order_response(false, 'This order has already been saved or is not ready for checkout.');
+        }
+        $placeholder = $orderRows[0];
+    }
 
     // Retrieve product names and prices from the database.
     $productQuery = $pdo->prepare(
@@ -142,8 +160,30 @@ try {
         $productsToSave[] = [
             'name'     => $product['product_name'],
             'quantity' => $quantity,
-            'total'    => $price * $quantity
+            'total'    => round($price * $quantity, 2)
         ];
+    }
+
+    if ($editing) {
+        // Replace every line of the order with the edited cart.
+        $pdo->prepare('DELETE FROM orderlist WHERE order_number = ?')->execute([$orderNumber]);
+
+        $ins = $pdo->prepare(
+            'INSERT INTO orderlist
+             (table_number, order_number, order_details, order_quantity,
+              total_price, order_stat, date_ordered, order_option)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        foreach ($productsToSave as $product) {
+            $ins->execute([
+                (string)$tableNumber, $orderNumber, $product['name'], $product['quantity'],
+                $product['total'], CC_ORDER_PENDING, $placeholder['date_ordered'], $placeholder['order_option'],
+            ]);
+        }
+
+        $pdo->commit();
+        unset($_SESSION['current_order']);
+        save_order_response(true, 'Order updated.', 'cashier_orderdetails.php?order=' . urlencode($orderNumber));
     }
 
     // Update the original empty row with the first cart product.
@@ -153,8 +193,7 @@ try {
         'UPDATE orderlist
          SET order_details = ?,
              order_quantity = ?,
-             total_price = ?,
-             order_stat = ?
+             total_price = ?
          WHERE id = ?'
     );
 
@@ -162,7 +201,6 @@ try {
         $firstProduct['name'],
         $firstProduct['quantity'],
         $firstProduct['total'],
-        CC_ORDER_PENDING,
         $placeholder['id']
     ]);
     if ($updateQuery->rowCount() !== 1) {
@@ -192,20 +230,14 @@ try {
         ]);
     }
 
-    // Mark every row for this order pending so Order History includes it.
-    $statusQuery = $pdo->prepare(
-        'UPDATE orderlist
-         SET order_stat = ?
-         WHERE order_number = ?
-           AND table_number = ?'
-    );
-    $statusQuery->execute([
-        CC_ORDER_PENDING,
-        $orderNumber,
-        (string)$tableNumber
-    ]);
+    // Every line of the order becomes PENDING (the placeholder row was still 0 = open),
+    // otherwise Order History hides the order.
+    $pdo->prepare('UPDATE orderlist SET order_stat = ? WHERE order_number = ?')
+        ->execute([CC_ORDER_PENDING, $orderNumber]);
 
     $pdo->commit();
+
+    // This order is finished: let the cashier start a new one from the table page.
     unset($_SESSION['current_order']);
 
     save_order_response(

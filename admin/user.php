@@ -5,7 +5,6 @@ $conn = connection();
 if (isset($_POST['submit'])) {
 
   $name = $_POST['name'];
-  $uname = $_POST['uname'];
   $email = $_POST['email'];
   $contact = $_POST['contact'];
   $pass = $_POST['password'];
@@ -15,10 +14,10 @@ if (isset($_POST['submit'])) {
   //   not logged in can still create users by POSTing here. Move the Admin-only check above this block
   //   (shared auth guard file).
   // TODO(Backend): Use a prepared statement (SQL injection), hash the password with password_hash(),
-  //   check duplicate username/email, and validate every field on the server (browser validation can be bypassed).
+  //   check duplicate email, and validate every field on the server (browser validation can be bypassed).
   // TODO(Backend): Role values are 'Admin'/'Staff' here, while the Figma shows "Cashier" and "Owner/Admin".
   //   Confirm the final role names. header.php currently requires the exact value 'Admin'.
-  $sql = "INSERT INTO `user`( `name`, `username`, `email`, `contact`, `password`, `role`) VALUES ('$name','$uname','$email','$contact','$pass','$role')";
+  $sql = "INSERT INTO `user`( `name`, `username`, `email`, `contact`, `password`, `role`) VALUES ('$name','$email','$email','$contact','$pass','$role')";
   $conn->query($sql) or die ($conn->error);
 
   header('Location: user.php?success=Record added');
@@ -87,7 +86,6 @@ $employees = $conn->query($sql) or die($conn->error);
               <tr>
                 <td>
                   <span class="au-name"><?php echo adEsc($row['name']); ?></span>
-                  <span class="au-sub">@<?php echo adEsc($row['username']); ?></span>
                 </td>
                 <td><?php echo adEsc($row['email']); ?></td>
                 <td><?php echo adEsc($row['contact']); ?></td>
@@ -129,10 +127,6 @@ $employees = $conn->query($sql) or die($conn->error);
           <div class="form-group">
             <label for="auName">Name</label>
             <input class="form-control" type="text" id="auName" name="name" required>
-          </div>
-          <div class="form-group">
-            <label for="auUname">Username</label>
-            <input class="form-control" type="text" id="auUname" name="uname" required>
           </div>
           <div class="form-group">
             <label for="auRole">Role</label>

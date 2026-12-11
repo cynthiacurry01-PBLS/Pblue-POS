@@ -5,13 +5,12 @@ $conn = connection();
 if(isset($_POST['submit'])){
 
   $name = $_POST['name'];
-  $uname = $_POST['uname'];
   $email = $_POST['email'];
   $contact = $_POST['contact'];
   $pass = $_POST['password'];
   $role = $_POST['role'];
 
-  $sql = "INSERT INTO `user`( `name`, `username`, `email`, `contact`, `password`, `role`) VALUES ('$name','$uname','$email','$contact','$pass','$role')";
+  $sql = "INSERT INTO `user`( `name`, `username`, `email`, `contact`, `password`, `role`) VALUES ('$name','$email','$email','$contact','$pass','$role')";
   $conn->query($sql) or die ($conn->error);
 
   
@@ -37,10 +36,6 @@ if(isset($_POST['submit'])){
                   <div class="form-group">
                     <label>Name</label>
                     <input class="form-control" type="text" name="name" required="">
-                  </div>
-                   <div class="form-group">
-                    <label>Username</label>
-                    <input class="form-control" type="text" name="uname" required="">
                   </div>
                    <div class="form-group">
                     <label>E-mail</label>

@@ -34,6 +34,8 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
   <link rel="stylesheet" href="../template/plugins/daterangepicker/daterangepicker.css">
   <!-- summernote -->
   <link rel="stylesheet" href="../template/plugins/summernote/summernote-bs4.min.css">
+  <!-- Shared admin layout behavior applies to every page using this header. -->
+  <link rel="stylesheet" href="../assets/css/admin-global.css">
   <?php if (!empty($bodyClass)) { ?>
   <!-- Shared redesigned admin shell (sidebar, top bar, Log-out pill) -->
   <link rel="stylesheet" href="../assets/css/admin-shell.css">
@@ -54,15 +56,23 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
   <!-- Navbar -->
   <nav class="main-header navbar navbar-expand navbar-white navbar-light">
     <!-- Left navbar links -->
-    <ul class="navbar-nav">
+    <?php /* Detail pages set $backUrl before including this file: the hamburger is replaced by a small Back link
+             (the sidebar is hidden on those pages by their own CSS). */ ?>
+    <ul class="navbar-nav<?php echo !empty($backUrl) ? ' ad-back-nav' : ''; ?>">
+      <?php if (!empty($backUrl)) { ?>
+      <li class="nav-item">
+        <a class="nav-link ad-back" href="<?php echo htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8'); ?>"><i class="fas fa-chevron-left" aria-hidden="true"></i> Back</a>
+      </li>
+      <?php } else { ?>
       <li class="nav-item">
         <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
       </li>
+      <?php } ?>
     </ul>
     <ul class="navbar-nav ml-auto">
       <!-- TODO(Backend): set date_default_timezone_set('Asia/Manila') once, globally (e.g. in conn.php),
                           otherwise XAMPP may show the wrong day around midnight. -->
-      <li class="nav-item ad-date"><?php echo date('l, M j Y'); ?></li>
+      <li class="nav-item ad-date"><time datetime="<?php echo date(DATE_ATOM); ?>"><?php echo date('l, M j Y'); ?> &bull; <?php echo date('g:i A'); ?></time></li>
     </ul>
   </nav>
   <!-- /.navbar -->
@@ -111,33 +121,19 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
               <p>Users</p>
             </a>
           </li>
+          <?php /* TODO(Backend): Categories, Orders and Tables were removed from the sidebar (management request).
+                    The pages (category.php, orders.php, table.php) still exist and are still reachable by URL.
+                    category.php is the ONLY screen that manages the category list used by Add Product,
+                    so decide where category management lives now, or protect/retire those pages. */ ?>
           <li class="nav-item">
-            <a href="products.php" class="nav-link">
+            <a href="products.php" class="nav-link <?php echo in_array($currentPage, ['products.php', 'addproduct.php', 'editprod.php'], true) ? 'active' : ''; ?>">
               <i class="nav-icon fas fa-store"></i>
               <p>Products</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="category.php" class="nav-link">
-              <i class="nav-icon fas fa-th-list"></i>
-              <p>Categories</p>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a href="orders.php" class="nav-link">
-              <i class="nav-icon fas fa-list"></i>
-              <p>Orders</p>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a href="table.php" class="nav-link">
-              <i class="nav-icon fas fa-table"></i>
-              <p>Tables</p>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a href="report.php" class="nav-link">
-              <i class="nav-icon fas fa-pen"></i>
+            <a href="report.php" class="nav-link <?php echo in_array($currentPage, ['report.php', 'report_details.php', 'print1.php'], true) ? 'active' : ''; ?>">
+              <i class="nav-icon fas fa-chart-bar"></i>
               <p>Reports</p>
             </a>
           </li>
@@ -147,7 +143,7 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
           <?php if (empty($bodyClass)) { ?>
           <hr>
           <li class="nav-item">
-            <a href="logout.php" class="nav-link">
+            <a href="logout.php" class="nav-link" onclick="return confirm('Are you sure you want to log out?');">
               <i class="nav-icon fas fa-sign-out-alt"></i>
               <p>Log-out</p>
             </a>
@@ -163,7 +159,7 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
          It lives OUTSIDE the menu list, so it can never cover a menu item. -->
     <?php if (!empty($bodyClass)) { ?>
     <div class="ad-logout">
-      <a href="logout.php" class="ad-logout__btn">Log-out</a>
+      <a href="logout.php" class="ad-logout__btn" onclick="return confirm('Are you sure you want to log out?');">Log-out</a>
     </div>
     <?php } ?>
   </aside>
