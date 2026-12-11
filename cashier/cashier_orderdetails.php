@@ -186,7 +186,7 @@
 
   <script>
     (function () {
-      // Soft shadow on the fixed bars only while rows are sliding underneath them
+      // Soft shadow on the fixed bars only while rows are sliding underneath themm
       var top = document.getElementById('od-top');
       var bottom = document.getElementById('od-actions-wrap');
       function shadows() {
