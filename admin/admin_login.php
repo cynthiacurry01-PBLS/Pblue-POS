@@ -29,8 +29,7 @@ if (isset($_POST['submit'])) {
     //                the admin gets bounced back to this page. Standardize the casing.
     $role = strtolower((string)$row['role']);
     if ((int)$row['id'] === 1 || $role === 'admin') {
-      header('Location: home.php');
-      exit;
+      header('Location: admin_dashboard.php');
     }
     if ($role === 'staff') {
       header('Location: ../staff/index.php');

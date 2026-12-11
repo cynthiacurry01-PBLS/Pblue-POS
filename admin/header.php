@@ -34,13 +34,17 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
   <link rel="stylesheet" href="../template/plugins/daterangepicker/daterangepicker.css">
   <!-- summernote -->
   <link rel="stylesheet" href="../template/plugins/summernote/summernote-bs4.min.css">
+  <?php if (!empty($pageCss)) { ?>
+  <!-- Page-specific stylesheet: set $pageCss before including this file -->
+  <link rel="stylesheet" href="<?php echo htmlspecialchars($pageCss, ENT_QUOTES, 'UTF-8'); ?>">
+  <?php } ?>
 </head>
-<body class="hold-transition sidebar-mini layout-fixed">
+<body class="hold-transition sidebar-mini layout-fixed <?php echo htmlspecialchars($bodyClass ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 <div class="wrapper">
 
   <!-- Preloader -->
   <div class="preloader flex-column justify-content-center align-items-center">
-    <img class="animation__shake" src="../template/dist/img/AdminLTELogo.png" alt="AdminLTELogo" height="60" width="60">
+    <img class="animation__shake" src="../assets/00_Branding_Extra/Logo_nobg.png" alt="Cynthia Curry" height="60">
   </div>
 
   <!-- Navbar -->
@@ -51,24 +55,31 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
         <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
       </li>
     </ul>
+    <ul class="navbar-nav ml-auto">
+      <!-- TODO(Backend): set date_default_timezone_set('Asia/Manila') once, globally (e.g. in conn.php),
+                          otherwise XAMPP may show the wrong day around midnight. -->
+      <li class="nav-item ad-date"><?php echo date('l, M j Y'); ?></li>
+    </ul>
   </nav>
   <!-- /.navbar -->
 
-  <!-- Main Sidebar Container -->
+    <!-- Main Sidebar Container -->
   <aside class="main-sidebar sidebar-dark-primary elevation-4">
+
     <!-- Brand Logo -->
+    <a href="admin_dashboard.php" class="brand-link">
+      <img class="ad-brand__logo" src="../assets/00_Branding_Extra/Cynthia_Curry_Logo.png" alt="Cynthia Curry">
+    </a>
 
     <!-- Sidebar -->
     <div class="sidebar">
-      <!-- Sidebar user panel (optional) -->
       <div class="user-panel mt-3 pb-3 mb-3 d-flex">
-    
         <div class="info">
-          <a href="home.php" class="d-block">Administrator</a>
+          <a href="admin_dashboard.php" class="d-block">Administrator</a>
         </div>
       </div>
 
-      <!-- SidebarSearch Form -->
+      <!-- SidebarSearch Form (hidden by CSS on redesigned pages) -->
       <div class="form-inline">
         <div class="input-group" data-widget="sidebar-search">
           <input class="form-control form-control-sidebar" type="search" placeholder="Search" aria-label="Search">
@@ -82,78 +93,73 @@ if (($_SESSION['Role'] ?? '') != 'Admin') {
 
       <!-- Sidebar Menu -->
       <nav class="mt-2">
-        <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-          <!-- Add icons to the links using the .nav-icon class
-               with font-awesome or any other icon font library -->
+        <ul class="nav nav-pills nav-sidebar flex-column" role="menu">
+
+          <li class="nav-item">
+            <a href="admin_dashboard.php" class="nav-link <?php echo (basename($_SERVER['PHP_SELF']) === 'admin_dashboard.php') ? 'active' : ''; ?>">
+              <i class="nav-icon fas fa-chart-line"></i>
+              <p>Dashboard</p>
+            </a>
+          </li>
           <li class="nav-item">
             <a href="user.php" class="nav-link">
               <i class="nav-icon fas fa-users"></i>
-              <p>
-                Users
-              </p>
+              <p>Users</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="#" class="nav-link">
+            <a href="products.php" class="nav-link">
               <i class="nav-icon fas fa-store"></i>
-              <p>
-                Products
-                <i class="fas fa-angle-left right"></i>
-                <span class="badge badge-info right">2</span>
-              </p>
+              <p>Products</p>
             </a>
-            <ul class="nav nav-treeview">
-              <li class="nav-item">
-                <a href="products.php" class="nav-link">
-                  <i class="far fa-circle nav-icon"></i>
-                  <p>Product List</p>
-                </a>
-              </li>
-              <li class="nav-item">
-                <a href="category.php" class="nav-link">
-                  <i class="far fa-circle nav-icon"></i>
-                  <p>Categories</p>
-                </a>
-              </li>
-            </ul>
           </li>
-           <li class="nav-item">
+          <li class="nav-item">
+            <a href="category.php" class="nav-link">
+              <i class="nav-icon fas fa-th-list"></i>
+              <p>Categories</p>
+            </a>
+          </li>
+          <li class="nav-item">
             <a href="orders.php" class="nav-link">
               <i class="nav-icon fas fa-list"></i>
-              <p>
-                Orders
-              </p>
+              <p>Orders</p>
             </a>
           </li>
           <li class="nav-item">
             <a href="table.php" class="nav-link">
               <i class="nav-icon fas fa-table"></i>
-              <p>
-                Tables
-              </p>
+              <p>Tables</p>
             </a>
           </li>
-           <li class="nav-item">
+          <li class="nav-item">
             <a href="report.php" class="nav-link">
               <i class="nav-icon fas fa-pen"></i>
-              <p>
-                Reports
-              </p>
+              <p>Reports</p>
             </a>
           </li>
+
+          <?php /* Old pages (no $bodyClass) keep their Log-out inside the menu.
+                   Delete this block once every admin page is redesigned. */ ?>
+          <?php if (empty($bodyClass)) { ?>
           <hr>
-           <li class="nav-item">
+          <li class="nav-item">
             <a href="logout.php" class="nav-link">
               <i class="nav-icon fas fa-sign-out-alt"></i>
-              <p>
-                Log-out
-              </p>
+              <p>Log-out</p>
             </a>
           </li>
-         
+          <?php } ?>
+
         </ul>
       </nav>
-      <!-- /.sidebar-menu -->
     </div>
     <!-- /.sidebar -->
+
+    <!-- Redesigned pages: Log-out pill pinned to the bottom of the sidebar.
+         It lives OUTSIDE the menu list, so it can never cover a menu item. -->
+    <?php if (!empty($bodyClass)) { ?>
+    <div class="ad-logout">
+      <a href="logout.php" class="ad-logout__btn">Log-out</a>
+    </div>
+    <?php } ?>
   </aside>
