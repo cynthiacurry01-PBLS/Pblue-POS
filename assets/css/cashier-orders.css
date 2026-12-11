@@ -190,6 +190,8 @@
 }
 .oh-status--pending   { background: var(--warn-tint);    color: var(--warn-ink); }
 .oh-status--completed { background: var(--success-tint); color: var(--success-ink); }
+.oh-status--cancelled { background: #fdecea;              color: #8a1c14; }
+.oh-status--open      { background: #eef1f5;              color: #4b5563; }
 
 /* Row that was just added by Check Out */
 .oh-row--new { animation: oh-new 2.6s ease-out 1; }

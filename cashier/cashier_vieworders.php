@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /* TODO (BACKEND TEAM) - cashier/cashier_vieworders.php  (Order History)
    ---------------------------------------------------------------------
    This page is FRONTEND-ONLY for now: every row below is sample markup.
@@ -46,14 +48,41 @@
       include (e.g. cashier_header.php) so both pages stay identical.
 */
 
-?>
-<?php
-declare(strict_types=1);
-
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+require_once __DIR__ . '/cashier_common.php';
 
 require_cashier_login();
+
+$cashier = $_SESSION['cashier'];
+$cashierName = cc_cashier_name($cashier);
+$initialCash = number_format((float)$cashier['initial_cash'], 2);
+$orders = [];
+$loadError = '';
+
+try {
+    $cashierId = (int)$cashier['id'];
+    $sql = 'SELECT DISTINCT
+                cv.order_number,
+                cv.table_number,
+                COALESCE(MAX(ol.order_stat), 0) AS order_stat,
+                COALESCE(MAX(ol.date_ordered), "") AS date_ordered,
+                COALESCE(tn.code, "") AS table_code,
+                COALESCE(tn.zone, "") AS zone
+              FROM customer_visit cv
+              JOIN orderlist ol ON ol.order_number = cv.order_number
+              LEFT JOIN tablenums tn ON tn.table_number = cv.table_number
+             WHERE cv.cashier_id = ?
+               AND ol.order_stat <> ?
+             GROUP BY cv.order_number, cv.table_number, tn.code, tn.zone
+             ORDER BY date_ordered DESC, cv.order_number DESC';
+    $q = $pdo->prepare($sql);
+    $q->execute([$cashierId, CC_ORDER_OPEN]);
+    $orders = $q->fetchAll();
+} catch (PDOException $ex) {
+    error_log('cashier order history failed: ' . $ex->getMessage());
+    $loadError = 'Could not load the orders. Please refresh.';
+}
 
 ?>
 <!DOCTYPE html>
@@ -116,9 +145,7 @@ require_cashier_login();
         <span class="cc-bar__who">
           <span class="cc-bar__role">Current Cashier</span>
           <!-- BACKEND TODO: print the logged-in cashier's name from the session (escaped) -->
-          <span class="cc-bar__name">
-    <?= e((string)$_SESSION['cashier']['name']) ?>
-</span>
+          <span class="cc-bar__name"><?= e($cashierName) ?></span>
         </span>
         <span class="cc-visually-hidden">(open menu)</span>
       </button>
@@ -170,46 +197,34 @@ require_cashier_login();
 <ul class="oh-list" id="oh-list" role="list">
 
 <?php foreach ($orders as $order): ?>
-
     <?php
-        $orderNumber = $order['order_number'];
-        $tableNumber = $order['table_number'];
-        $zone = $order['zone'] ?? 'IN';
-
-        $tableLabel = strtoupper($zone) . ' - T' . $tableNumber;
+        $orderNumber = (string)$order['order_number'];
+        [$statusClass, $statusLabel] = cc_status_info((int)$order['order_stat']);
+        $tableLabel = (string)$order['table_code'];
+        if ($tableLabel === '') {
+            $tableLabel = (string)($order['zone'] !== '' ? strtoupper((string)$order['zone']) . ' - ' : '') . 'T' . (int)$order['table_number'];
+        }
     ?>
-
     <li>
         <a class="oh-row"
-           href="cashier_vieworder.php?order=<?= urlencode($orderNumber) ?>"
-           data-order-id="<?= htmlspecialchars($orderNumber, ENT_QUOTES, 'UTF-8') ?>">
-
-            <span class="oh-row__table">
-                <?= htmlspecialchars($tableLabel, ENT_QUOTES, 'UTF-8') ?>
-            </span>
-
-            <span class="oh-status oh-status--pending">
-                Pending
-            </span>
-
+           href="cashier_orderdetails.php?order=<?= rawurlencode($orderNumber) ?>"
+           data-order-id="<?= e($orderNumber) ?>">
+            <span class="oh-row__table"><?= e($tableLabel) ?></span>
+            <span class="oh-status oh-status--<?= e($statusClass) ?>"><?= e($statusLabel) ?></span>
             <svg class="oh-row__go" aria-hidden="true" focusable="false">
                 <use href="#icon-chevron"></use>
             </svg>
-
         </a>
     </li>
-
-<?php endforeach; 
-echo '<pre>';
-print_r($orders);
-echo '</pre>';?>
+<?php endforeach; ?>
 
 </ul>
 
-<p class="oh-empty" id="oh-empty"
-<?= empty($orders) ? '' : 'hidden' ?>>
-No orders match your search.
-</p>
+<?php if ($loadError !== ''): ?>
+<p class="oh-empty" role="alert"><?= e($loadError) ?></p>
+<?php else: ?>
+<p class="oh-empty" id="oh-empty"<?= empty($orders) ? '' : ' hidden'?>>No orders match your search.</p>
+<?php endif; ?>
 </section>
 </main>
 
@@ -227,18 +242,12 @@ No orders match your search.
           <div class="cc-bar__who">
             <span class="cc-bar__role">Current Cashier</span>
             <!-- BACKEND TODO: same cashier name from the session -->
-            <span class="cc-drawer__name">
-    <?= e((string)$_SESSION['cashier']['name']) ?>
-</span>
+            <span class="cc-drawer__name"><?= e($cashierName) ?></span>
           </div>
         </div>
 
         <!-- BACKEND TODO: real initial cash from the session (escaped, number_format) -->
-        <p class="cc-drawer__cash">
-    Initial Cash: &#8369;<?= number_format(
-        (float)$_SESSION['cashier']['initial_cash'], 2
-    ) ?>
-</p>
+        <p class="cc-drawer__cash">Initial Cash: &#8369;<?= e($initialCash) ?></p>
 
         <nav class="cc-drawer__nav" aria-label="Cashier pages">
           <a href="cashier_tablepage.php">
@@ -265,10 +274,10 @@ No orders match your search.
         <p class="cc-confirm__text" id="cc-confirm-text">You will be returned to the login screen.</p>
         <div class="cc-confirm__actions">
           <button type="button" class="cc-btn-ghost" id="cc-confirm-cancel" autofocus>Cancel</button>
-          <!-- BACKEND TODO: change this href to the real logout handler that
-               destroys the session, then redirects to cashier_login.php.
-               For now it only navigates (nobody is really logged out). -->
-          <a class="cc-btn-danger" href="cashier_login.php">Yes, log out</a>
+          <form method="post" action="logout.php" style="display:contents">
+            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <button type="submit" class="cc-btn-danger">Yes, log out</button>
+          </form>
         </div>
       </div>
     </dialog>
