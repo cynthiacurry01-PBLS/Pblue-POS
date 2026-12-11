@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/cashier_common.php';
 
 require_cashier_login();
 
@@ -152,7 +153,8 @@ try {
         'UPDATE orderlist
          SET order_details = ?,
              order_quantity = ?,
-             total_price = ?
+             total_price = ?,
+             order_stat = ?
          WHERE id = ?'
     );
 
@@ -160,6 +162,7 @@ try {
         $firstProduct['name'],
         $firstProduct['quantity'],
         $firstProduct['total'],
+        CC_ORDER_PENDING,
         $placeholder['id']
     ]);
     if ($updateQuery->rowCount() !== 1) {
@@ -183,13 +186,27 @@ try {
             $product['name'],
             $product['quantity'],
             $product['total'],
-            $placeholder['order_stat'],
+            CC_ORDER_PENDING,
             $placeholder['date_ordered'],
             $placeholder['order_option']
         ]);
     }
 
+    // Mark every row for this order pending so Order History includes it.
+    $statusQuery = $pdo->prepare(
+        'UPDATE orderlist
+         SET order_stat = ?
+         WHERE order_number = ?
+           AND table_number = ?'
+    );
+    $statusQuery->execute([
+        CC_ORDER_PENDING,
+        $orderNumber,
+        (string)$tableNumber
+    ]);
+
     $pdo->commit();
+    unset($_SESSION['current_order']);
 
     save_order_response(
         true,
