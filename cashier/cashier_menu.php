@@ -79,6 +79,45 @@ function cm_e($value)
   return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+function cm_product_image(string $storedPic): string
+{
+    $storedPic = str_replace('\\', '/', trim($storedPic));
+    $storedPic = ltrim($storedPic, '/');
+
+    if ($storedPic === '' || str_contains($storedPic, '..')) {
+        return '../admin/img/admin.png';
+    }
+
+    $projectRoot = realpath(__DIR__ . '/..');
+    if ($projectRoot === false) {
+        return '../admin/img/admin.png';
+    }
+
+    $candidates = [];
+
+    if (str_starts_with($storedPic, 'assets/')) {
+        $candidates[] = [$projectRoot . '/' . $storedPic, $storedPic];
+    } elseif (str_starts_with($storedPic, 'admin/img/')) {
+        $candidates[] = [$projectRoot . '/' . $storedPic, $storedPic];
+    } else {
+        $candidates[] = [$projectRoot . '/admin/img/' . $storedPic, 'admin/img/' . $storedPic];
+        $candidates[] = [$projectRoot . '/assets/' . $storedPic, 'assets/' . $storedPic];
+    }
+
+    foreach ($candidates as [$filePath, $urlPath]) {
+        $realFile = realpath($filePath);
+        if ($realFile !== false && is_file($realFile)) {
+            $url = implode('/', array_map(
+                'rawurlencode',
+                explode('/', $urlPath)
+            ));
+            return '../' . $url;
+        }
+    }
+
+    return '../admin/img/admin.png';
+}
+
 // TODO (BACKEND): replace with the validated order from the database (see 3 and 4).
 $tblnum = isset($_GET['tblnum']) ? $_GET['tblnum'] : '';
 $label  = isset($_GET['label']) && $_GET['label'] !== '' ? $_GET['label'] : $tblnum;
@@ -142,40 +181,7 @@ $products = $conn->query($sql) or die($conn->error);
         <ul class="cm-grid" role="list">
           <?php while ($p = $products->fetch_assoc()): ?>
             <?php
-        // POS image directory
-        $assetsDir = realpath(__DIR__ . '/../assets');
-
-        // Image path stored in the database
-        $storedPic = trim($p['product_pic'] ?? '');
-        $storedPic = str_replace('\\', '/', $storedPic);
-        $storedPic = ltrim($storedPic, '/');
-
-        // Default image
-        $pic = '../assets/imgs/default-food.png';
-
-        if ($assetsDir !== false && !empty($storedPic)) {
-
-            // Check the actual image file inside assets
-            $filePath = $assetsDir . DIRECTORY_SEPARATOR .
-                str_replace('/', DIRECTORY_SEPARATOR, $storedPic);
-
-            $realFile = realpath($filePath);
-
-            // Make sure the image is inside assets
-            if (
-                $realFile !== false &&
-                is_file($realFile) &&
-                strpos($realFile, $assetsDir . DIRECTORY_SEPARATOR) === 0
-            ) {
-                // Generate URL from the POS project root
-                $projectUrl = rtrim(dirname($_SERVER['SCRIPT_NAME'], 2), '/\\');
-
-                $pic = $projectUrl . '/assets/' . implode('/', array_map(
-                    'rawurlencode',
-                    explode('/', $storedPic)
-                ));
-            }
-        }
+        $pic = cm_product_image((string)($p['product_pic'] ?? ''));
     ?>
             <li class="cm-item"
                 data-id="<?php echo cm_e($p['id']); ?>"
