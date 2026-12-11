@@ -45,6 +45,16 @@
       connected, move the top bar + side menu + logout dialog into one shared
       include (e.g. cashier_header.php) so both pages stay identical.
 */
+
+?>
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+
+require_cashier_login();
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -106,7 +116,9 @@
         <span class="cc-bar__who">
           <span class="cc-bar__role">Current Cashier</span>
           <!-- BACKEND TODO: print the logged-in cashier's name from the session (escaped) -->
-          <span class="cc-bar__name">Poks Perez</span>
+          <span class="cc-bar__name">
+    <?= e((string)$_SESSION['cashier']['name']) ?>
+</span>
         </span>
         <span class="cc-visually-hidden">(open menu)</span>
       </button>
@@ -154,68 +166,52 @@
 
              Test the "just checked out" highlight by opening this page with
              ?new=1008 (one of the sample ids below). -->
-        <ul class="oh-list" id="oh-list" role="list">
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1008" data-order-id="1008">
-              <span class="oh-row__table">UP - T1</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1007" data-order-id="1007">
-              <span class="oh-row__table">DN - T5</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1006" data-order-id="1006">
-              <span class="oh-row__table">IN - T1</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1005" data-order-id="1005">
-              <span class="oh-row__table">VIP - T3</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1004" data-order-id="1004">
-              <span class="oh-row__table">UP - T2</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1003" data-order-id="1003">
-              <span class="oh-row__table">DN - T5</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1002" data-order-id="1002">
-              <span class="oh-row__table">R5 - T2</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1001" data-order-id="1001">
-              <span class="oh-row__table">IN - T10</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-        </ul>
+ 
+<ul class="oh-list" id="oh-list" role="list">
 
-        <p class="oh-empty" id="oh-empty" hidden>No orders match your search.</p>
-      </section>
-    </main>
+<?php foreach ($orders as $order): ?>
+
+    <?php
+        $orderNumber = $order['order_number'];
+        $tableNumber = $order['table_number'];
+        $zone = $order['zone'] ?? 'IN';
+
+        $tableLabel = strtoupper($zone) . ' - T' . $tableNumber;
+    ?>
+
+    <li>
+        <a class="oh-row"
+           href="cashier_vieworder.php?order=<?= urlencode($orderNumber) ?>"
+           data-order-id="<?= htmlspecialchars($orderNumber, ENT_QUOTES, 'UTF-8') ?>">
+
+            <span class="oh-row__table">
+                <?= htmlspecialchars($tableLabel, ENT_QUOTES, 'UTF-8') ?>
+            </span>
+
+            <span class="oh-status oh-status--pending">
+                Pending
+            </span>
+
+            <svg class="oh-row__go" aria-hidden="true" focusable="false">
+                <use href="#icon-chevron"></use>
+            </svg>
+
+        </a>
+    </li>
+
+<?php endforeach; 
+echo '<pre>';
+print_r($orders);
+echo '</pre>';?>
+
+</ul>
+
+<p class="oh-empty" id="oh-empty"
+<?= empty($orders) ? '' : 'hidden' ?>>
+No orders match your search.
+</p>
+</section>
+</main>
 
     <!-- ================= SIDE MENU (same as cashier_tablepage.php) ================= -->
     <dialog class="cc-drawer" id="cc-drawer" aria-label="Cashier menu">
@@ -231,12 +227,18 @@
           <div class="cc-bar__who">
             <span class="cc-bar__role">Current Cashier</span>
             <!-- BACKEND TODO: same cashier name from the session -->
-            <span class="cc-drawer__name">Poks Perez</span>
+            <span class="cc-drawer__name">
+    <?= e((string)$_SESSION['cashier']['name']) ?>
+</span>
           </div>
         </div>
 
         <!-- BACKEND TODO: real initial cash from the session (escaped, number_format) -->
-        <p class="cc-drawer__cash">Initial Cash: &#8369;123,456.00</p>
+        <p class="cc-drawer__cash">
+    Initial Cash: &#8369;<?= number_format(
+        (float)$_SESSION['cashier']['initial_cash'], 2
+    ) ?>
+</p>
 
         <nav class="cc-drawer__nav" aria-label="Cashier pages">
           <a href="cashier_tablepage.php">
