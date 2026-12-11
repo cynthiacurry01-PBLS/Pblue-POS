@@ -8,6 +8,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
 require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
 require_cashier_login();
+// Prevent accidentally creating another order while one is active.
+if (!empty($_SESSION['current_order']['order_number'])) {
+    header('Location: cashier_menu.php');
+    exit;
+}
 
 function back_to_tables(string $msg = ''): void
 {

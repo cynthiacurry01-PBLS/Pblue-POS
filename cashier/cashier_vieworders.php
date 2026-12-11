@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /* TODO (BACKEND TEAM) - cashier/cashier_vieworders.php  (Order History)
    ---------------------------------------------------------------------
    This page is FRONTEND-ONLY for now: every row below is sample markup.
@@ -45,6 +47,43 @@
       connected, move the top bar + side menu + logout dialog into one shared
       include (e.g. cashier_header.php) so both pages stay identical.
 */
+
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+require_once __DIR__ . '/cashier_common.php';
+
+require_cashier_login();
+
+$cashier = $_SESSION['cashier'];
+$cashierName = cc_cashier_name($cashier);
+$initialCash = number_format((float)$cashier['initial_cash'], 2);
+$orders = [];
+$loadError = '';
+
+try {
+    $cashierId = (int)$cashier['id'];
+    $sql = 'SELECT DISTINCT
+                cv.order_number,
+                cv.table_number,
+                COALESCE(MAX(ol.order_stat), 0) AS order_stat,
+                COALESCE(MAX(ol.date_ordered), "") AS date_ordered,
+                COALESCE(tn.code, "") AS table_code,
+                COALESCE(tn.zone, "") AS zone
+              FROM customer_visit cv
+              JOIN orderlist ol ON ol.order_number = cv.order_number
+              LEFT JOIN tablenums tn ON tn.table_number = cv.table_number
+             WHERE cv.cashier_id = ?
+               AND ol.order_stat <> ?
+             GROUP BY cv.order_number, cv.table_number, tn.code, tn.zone
+             ORDER BY date_ordered DESC, cv.order_number DESC';
+    $q = $pdo->prepare($sql);
+    $q->execute([$cashierId, CC_ORDER_OPEN]);
+    $orders = $q->fetchAll();
+} catch (PDOException $ex) {
+    error_log('cashier order history failed: ' . $ex->getMessage());
+    $loadError = 'Could not load the orders. Please refresh.';
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -106,7 +145,7 @@
         <span class="cc-bar__who">
           <span class="cc-bar__role">Current Cashier</span>
           <!-- BACKEND TODO: print the logged-in cashier's name from the session (escaped) -->
-          <span class="cc-bar__name">Poks Perez</span>
+          <span class="cc-bar__name"><?= e($cashierName) ?></span>
         </span>
         <span class="cc-visually-hidden">(open menu)</span>
       </button>
@@ -154,68 +193,40 @@
 
              Test the "just checked out" highlight by opening this page with
              ?new=1008 (one of the sample ids below). -->
-        <ul class="oh-list" id="oh-list" role="list">
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1008" data-order-id="1008">
-              <span class="oh-row__table">UP - T1</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1007" data-order-id="1007">
-              <span class="oh-row__table">DN - T5</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1006" data-order-id="1006">
-              <span class="oh-row__table">IN - T1</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1005" data-order-id="1005">
-              <span class="oh-row__table">VIP - T3</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1004" data-order-id="1004">
-              <span class="oh-row__table">UP - T2</span>
-              <span class="oh-status oh-status--pending">Pending</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1003" data-order-id="1003">
-              <span class="oh-row__table">DN - T5</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1002" data-order-id="1002">
-              <span class="oh-row__table">R5 - T2</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-          <li>
-            <a class="oh-row" href="cashier_orderdetails.php?order=1001" data-order-id="1001">
-              <span class="oh-row__table">IN - T10</span>
-              <span class="oh-status oh-status--completed">Completed</span>
-              <svg class="oh-row__go" aria-hidden="true" focusable="false"><use href="#icon-chevron"></use></svg>
-            </a>
-          </li>
-        </ul>
+ 
+<ul class="oh-list" id="oh-list" role="list">
 
-        <p class="oh-empty" id="oh-empty" hidden>No orders match your search.</p>
-      </section>
-    </main>
+<?php foreach ($orders as $order): ?>
+    <?php
+        $orderNumber = (string)$order['order_number'];
+        [$statusClass, $statusLabel] = cc_status_info((int)$order['order_stat']);
+        $tableLabel = (string)$order['table_code'];
+        if ($tableLabel === '') {
+            $tableLabel = (string)($order['zone'] !== '' ? strtoupper((string)$order['zone']) . ' - ' : '') . 'T' . (int)$order['table_number'];
+        }
+    ?>
+    <li>
+        <a class="oh-row"
+           href="cashier_orderdetails.php?order=<?= rawurlencode($orderNumber) ?>"
+           data-order-id="<?= e($orderNumber) ?>">
+            <span class="oh-row__table"><?= e($tableLabel) ?></span>
+            <span class="oh-status oh-status--<?= e($statusClass) ?>"><?= e($statusLabel) ?></span>
+            <svg class="oh-row__go" aria-hidden="true" focusable="false">
+                <use href="#icon-chevron"></use>
+            </svg>
+        </a>
+    </li>
+<?php endforeach; ?>
+
+</ul>
+
+<?php if ($loadError !== ''): ?>
+<p class="oh-empty" role="alert"><?= e($loadError) ?></p>
+<?php else: ?>
+<p class="oh-empty" id="oh-empty"<?= empty($orders) ? '' : ' hidden'?>>No orders match your search.</p>
+<?php endif; ?>
+</section>
+</main>
 
     <!-- ================= SIDE MENU (same as cashier_tablepage.php) ================= -->
     <dialog class="cc-drawer" id="cc-drawer" aria-label="Cashier menu">
@@ -231,12 +242,12 @@
           <div class="cc-bar__who">
             <span class="cc-bar__role">Current Cashier</span>
             <!-- BACKEND TODO: same cashier name from the session -->
-            <span class="cc-drawer__name">Poks Perez</span>
+            <span class="cc-drawer__name"><?= e($cashierName) ?></span>
           </div>
         </div>
 
         <!-- BACKEND TODO: real initial cash from the session (escaped, number_format) -->
-        <p class="cc-drawer__cash">Initial Cash: &#8369;123,456.00</p>
+        <p class="cc-drawer__cash">Initial Cash: &#8369;<?= e($initialCash) ?></p>
 
         <nav class="cc-drawer__nav" aria-label="Cashier pages">
           <a href="cashier_tablepage.php">
@@ -263,10 +274,10 @@
         <p class="cc-confirm__text" id="cc-confirm-text">You will be returned to the login screen.</p>
         <div class="cc-confirm__actions">
           <button type="button" class="cc-btn-ghost" id="cc-confirm-cancel" autofocus>Cancel</button>
-          <!-- BACKEND TODO: change this href to the real logout handler that
-               destroys the session, then redirects to cashier_login.php.
-               For now it only navigates (nobody is really logged out). -->
-          <a class="cc-btn-danger" href="cashier_login.php">Yes, log out</a>
+          <form method="post" action="logout.php" style="display:contents">
+            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <button type="submit" class="cc-btn-danger">Yes, log out</button>
+          </form>
         </div>
       </div>
     </dialog>

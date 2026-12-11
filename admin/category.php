@@ -70,7 +70,7 @@ include("header.php");
           </div>
           <div class="col-sm-6">
             <ol class="breadcrumb float-sm-right">
-              <li class="breadcrumb-item"><a href="home.php">Home</a></li>
+              <li class="breadcrumb-item"><a href="admin_dashboard.php">Home</a></li>
               <li class="breadcrumb-item active">Category List</li>
             </ol>
           </div>

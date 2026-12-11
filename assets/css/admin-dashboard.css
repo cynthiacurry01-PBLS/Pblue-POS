@@ -1,0 +1,147 @@
+/* ==========================================================
+   assets/css/admin-dashboard.css
+   Admin dashboard only. Everything is scoped under body.ad-page
+   so the other (not yet redesigned) admin pages are untouched.
+   ========================================================== */
+@import url("theme.css");
+
+body.ad-page { font-family: var(--font); color: var(--ink-900); }
+body.ad-page .content-wrapper { background: var(--surface-alt); }
+
+/* ---------- Top bar ---------- */
+body.ad-page .main-header { background: var(--surface); border-bottom: 0; min-height: 64px; }
+body.ad-page .ad-date {
+  display: flex; align-items: center; padding-right: 16px;
+  font-size: clamp(16px, 2vw, 24px); color: var(--ink-900);
+}
+/* Desktop: sidebar is always open, so no hamburger.
+   Phones keep it (otherwise there is no way to open the menu). */
+@media (min-width: 992px) {
+  body.ad-page .main-header .navbar-nav:first-child { display: none; }
+}
+
+/* ---------- Sidebar shell ---------- */
+body.ad-page .main-sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  box-shadow: none !important;           /* AdminLTE's .elevation-4 uses !important */
+}
+body.ad-page .main-sidebar .brand-link {
+  display: flex; align-items: center; height: 88px; padding: 0 20px; border-bottom: 0;
+}
+body.ad-page .ad-brand__logo { height: 80px; width: auto; max-width: 100%; }
+
+/* Menu scroll area sits between the logo (88px) and the Log-out pill (72px) */
+body.ad-page .main-sidebar .sidebar { height: calc(100% - 88px - 72px); overflow-x: hidden; }
+body.ad-page .main-sidebar .os-scrollbar-horizontal { display: none; }
+
+/* "Administrator" label: dark and readable */
+body.ad-page .main-sidebar .user-panel { border-bottom: 1px solid var(--line); }
+body.ad-page .main-sidebar .user-panel .info a { color: var(--ink-900); font-size: 15px; font-weight: 600; }
+body.ad-page .main-sidebar .form-inline { display: none; }   /* search is not in the Figma */
+
+/* ---------- Menu links ----------
+   AdminLTE paints text WHITE on hover/focus/open (made for a dark sidebar).
+   White on our white sidebar looks like "opacity 0", so every state is pinned to dark text. */
+body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link,
+body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link:focus,
+body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link {
+  color: var(--ink-900); background: transparent; box-shadow: none;
+  font-size: 15px; font-weight: 600; border-radius: 10px; padding: 10px 12px;
+  transition: background-color .15s;
+}
+body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link:focus,
+body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link {
+  background: var(--surface-alt);
+}
+/* Active item goes last so it wins over hover */
+body.ad-page .main-sidebar .nav-sidebar > .nav-item > .nav-link.active,
+body.ad-page .main-sidebar .nav-sidebar > .nav-item:hover > .nav-link.active {
+  background: #FFE3D2; color: var(--brand-ink);
+}
+
+/* ---------- Log-out pill (bottom of the sidebar) ---------- */
+body.ad-page .ad-logout { position: absolute; left: 16px; right: 16px; bottom: 16px; }
+body.ad-page .ad-logout__btn {
+  display: block; padding: 9px 12px; border-radius: 999px;
+  background: var(--danger); color: #fff; text-align: center; text-decoration: none;
+  font-size: 15px; font-weight: 600; transition: background-color .15s;
+}
+body.ad-page .ad-logout__btn:hover,
+body.ad-page .ad-logout__btn:focus { background: var(--danger-hover); color: #fff; text-decoration: none; }
+
+/* ---------- Page ---------- */
+.ad-dash { padding: 24px 0 48px; }
+
+/* Overview strip (the preserved counts) */
+.ad-overview {
+  display: grid; gap: 12px; margin: 0 0 28px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.ad-stat {
+  display: grid; align-items: center; column-gap: 12px; padding: 12px 16px;
+  grid-template-columns: auto 1fr; grid-template-areas: "icon value" "icon label";
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  color: var(--ink-900); text-decoration: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.ad-stat:hover { border-color: var(--brand); box-shadow: var(--shadow-pop); color: var(--ink-900); text-decoration: none; }
+.ad-stat > i {                      /* direct child only: the icon box */
+  grid-area: icon; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 10px; background: var(--brand-tint); color: var(--brand-ink); font-size: 16px;
+}
+.ad-stat__value { grid-area: value; font-size: 20px; font-weight: 600; line-height: 1.1; }
+.ad-stat__value i { font-size: 16px; color: var(--brand-ink); }   /* Reports arrow */
+.ad-stat__label { grid-area: label; font-size: 12px; color: var(--ink-500); }
+
+/* Two branch columns with a divider between them */
+.ad-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-branch { position: relative; padding: 0 24px; }
+.ad-branch + .ad-branch::before {
+  content: ""; position: absolute; left: 0; top: 112px; bottom: 0;
+  width: 1px; background: var(--line-strong);
+}
+.ad-branch__head { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 20px; text-align: center; }
+.ad-branch__logo { position: relative; width: 100%; height: 64px; overflow: hidden; }
+.ad-branch__logo img { display: block; height: 64px; width: auto; max-width: 100%; margin: 0 auto; }
+/* lcc_logo_nobg.png has big transparent margins: enlarge it and center it inside the 64px box.
+   (Cropping the PNG itself would let you delete this one rule.) */
+.ad-branch__logo--padded img {
+  position: absolute; top: 50%; left: 50%; height: 110px; max-width: none;
+  transform: translate(-50%, -50%); margin: 0;
+}
+.ad-branch__name { margin: 0; font-size: 24px; font-weight: 500; }
+
+/* Cards */
+.ad-card { background: var(--surface); border-radius: 20px; padding: 24px 28px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(20, 18, 16, .14); }
+.ad-card__label { margin: 0 0 6px; font-size: 16px; }
+.ad-card__value { margin: 0 0 8px; font-size: clamp(32px, 4vw, 44px); font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
+.ad-delta { margin: 0; font-size: 15px; }
+.ad-delta--up { color: var(--success); }
+.ad-delta--down { color: var(--danger); }
+.ad-card__title { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
+
+/* Products sold: FIXED height = header (48px) + exactly 5 rows (46px each) + borders.
+   More than 5 rows scroll inside the box. If you change a row height, update 280px:
+   48 + (46 x rows shown) + 2 */
+.ad-table-wrap { box-sizing: border-box; height: 280px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 16px; }
+.ad-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+.ad-table th, .ad-table td { box-sizing: border-box; padding: 0 18px; }
+.ad-table th {
+  position: sticky; top: 0; z-index: 1; height: 48px; background: var(--surface);
+  text-align: left; font-size: 17px; font-weight: 500; border-bottom: 1px solid var(--line-strong);
+}
+.ad-table td { height: 46px; border-bottom: 1px solid var(--line); text-transform: uppercase; }
+.ad-table tr:last-child td { border-bottom: 0; }
+.ad-table .ad-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ad-table .ad-empty { text-align: center; color: var(--ink-400); text-transform: none; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+  .ad-branches { grid-template-columns: 1fr; gap: 40px; }
+  .ad-branch { padding: 0 8px; }
+  .ad-branch + .ad-branch::before { display: none; }
+}
+@media (max-width: 575.98px) {
+  .ad-card { padding: 20px; border-radius: 16px; }
+}

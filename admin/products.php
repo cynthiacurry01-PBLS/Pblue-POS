@@ -1,12 +1,12 @@
  <?php
-include_once("../connection/conn.php");
+include_once "../connection/conn.php";
 $conn = connection();
 $sql = "SELECT * FROM product";
 $employees = $conn->query($sql) or die($conn->error);
 $row = $employees->fetch_assoc();
 ?>
 <?php
-include("header.php");
+include "header.php";
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -35,7 +35,7 @@ include("header.php");
           </div>
           <div class="col-sm-6">
             <ol class="breadcrumb float-sm-right">
-              <li class="breadcrumb-item"><a href="home.php">Home</a></li>
+              <li class="breadcrumb-item"><a href="admin_dashboard.php">Home</a></li>
               <li class="breadcrumb-item active">Product List</li>
             </ol>
           </div>
@@ -105,83 +105,28 @@ include("header.php");
                     <td><img src="<?php echo (!empty($row['product_pic']))? 'img/'.$row['product_pic']:'img/admin.png'; ?>" width="270px" height="150px"></td>
                     <td><?php echo $row['status']; ?></td>
                     <td><?php echo $row['date_added']; ?></td>
-                    <td class="text-center"><div class="row pl-5"><div><a href="editprod.php?id=<?php echo $row['id']; ?>"><button class="btn btn-warning btn-sm"><i class="fas fa-pencil-alt"></i><small> Edit</small></button></a></div>
-                    
-                      <div class="pl-3"><form action="deleteprod.php" method="post">
-                      <button name="delete" class="btn btn-danger btn-sm"><i class="fas fa-trash">
-                         <input type="hidden" name="id" value="<?php echo $row['id']; ?>">
-                              </i><small> Delete</small>
-                      </button>
-                            </form><br>
+                    <td class="text-center">
+                      <div class="d-flex flex-wrap align-items-center justify-content-center">
+                        <a href="editprod.php?id=<?php echo urlencode($row['id']); ?>" class="btn btn-warning btn-sm mr-2 mb-2">
+                          <i class="fas fa-pencil-alt"></i> Edit
+                        </a>
+
+                        <form action="deleteprod.php" method="post" class="mr-2 mb-2">
+                          <input type="hidden" name="id" value="<?php echo htmlspecialchars($row['id'], ENT_QUOTES, 'UTF-8'); ?>">
+                          <button type="submit" name="delete" class="btn btn-danger btn-sm">
+                            <i class="fas fa-trash"></i> Delete
+                          </button>
+                        </form>
+
+                        <form action="update_status.php" method="post" class="d-flex align-items-center mb-2">
+                          <select name="status" class="form-control form-control-sm mr-2">
+                            <option value="enabled" <?php echo $row['status'] === 'enabled' ? 'selected' : ''; ?>>Enabled</option>
+                            <option value="disabled" <?php echo $row['status'] === 'disabled' ? 'selected' : ''; ?>>Disabled</option>
+                          </select>
+                          <input type="hidden" name="id" value="<?php echo htmlspecialchars($row['id'], ENT_QUOTES, 'UTF-8'); ?>">
+                          <button type="submit" name="submit" class="btn btn-success btn-sm">Update Status</button>
+                        </form>
                       </div>
-<!-- ======================================== -->
-<div>
-<form method="post" action="update_status.php">
-  <select name="status">
-    <option></option>
-    <option value="enabled" <?php echo $product['status'] === 'enabled' ? 'selected' : ''; ?>>Enabled</option>
-    <option value="disabled" <?php echo $product['status'] === 'disabled' ? 'selected' : ''; ?>>Disabled</option>
-  </select>
-  <input type="hidden" name="id" value="<?php echo $product['id']; ?>">
-  <span><?php echo $product['status'] ?></span>
-  <input type="submit" name="submit" class="btn btn-success btn-sm" value="Update Status">
-
-
-
-<!-- <form method="post" action="update_status.php">
-<select name="status">
-  <option value="enabled" <?php echo $product['status'] === 'enabled' ? 'selected' : ''; ?>>Enabled</option>
-  <option value="disabled" <?php echo $product['status'] === 'disabled' ? 'selected' : ''; ?>>Disabled</option>
-  <?php if ($product['status'] === 'enabled'): ?>
-    <option value="disabled" selected>Currently Enabled</option>
-  <?php else: ?>
-    <option value="enabled" selected>Currently Disabled</option>
-  <?php endif; ?>
-</select>
-<input type="hidden" name="id" value="<?php echo $product['id']; ?>">
-<input type="submit" name="submit" value="Update"> -->
-
-
-
-
-<!-- <form method="post" action="update_status.php">
-    <select name="status" <?php echo $product['status'] === 'disabled' ? 'disabled' : ''; ?>>
-        <option value="enabled" <?php echo $product['status'] === 'enabled' ? 'selected' : ''; ?>>Enabled</option>
-        <option value="disabled" <?php echo $product['status'] === 'disabled' ? 'selected' : ''; ?>>Disabled</option>
-    </select>
-    <input type="hidden" name="id" value="<?php echo $product['id']; ?>">
-    <input type="submit" name="submit" value="Update"> -->
-
-
-<!-- <form method="post" action="update_status.php">
-  <select name="status">
-    <?php if ($product['status'] === 'enabled') { ?>
-      <option value="enabled" selected>Enabled</option>
-      <option value="disabled">Disabled</option>
-    <?php } else { ?>
-      <option value="enabled">Enabled</option>
-      <option value="disabled" selected>Disabled</option>
-    <?php } ?>
-  </select>
-  <input type="hidden" name="id" value="<?php echo $product['id']; ?>">
-  <input type="submit" name="submit" value="Update"> -->
-
-
-
-            <!-- <form method="post" action="update_status.php">
-  <select name="status">
-    <option value="enabled" <?php echo $product['status'] === 'enabled' ? 'selected' : ''; ?>>Enabled</option>
-    <option value="disabled" <?php echo $product['status'] === 'disabled' ? 'selected' : ''; ?>>Disabled</option>
-  </select>
-  <input type="hidden" name="id" value="<?php echo $product['id']; ?>">
-  <input type="submit" name="submit" value="Update"> -->
-
-
-
-<!-- ======================== -->
-                      <input type="hidden" name="email" value="<?php echo $row['email']; ?>">
-                      <input type="hidden" name="id" value="<?php echo $row['id']; ?>">
-                    </form></div> </div>
                     </td>
                   </tr>
                   <?php }while($row = $employees->fetch_assoc()) ?><?php endif; ?>

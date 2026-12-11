@@ -53,12 +53,69 @@
       still carries data-category, so a filter can be added later.
 */
 
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+
+require_cashier_login();
+
+// Make sure there is an active order.
+if (
+    empty($_SESSION['current_order']['order_number']) ||
+    empty($_SESSION['current_order']['table_number'])
+) {
+    header('Location: cashier_tablepage.php');
+    exit;
+}
+
+$orderNumber = $_SESSION['current_order']['order_number'];
+$tableNumber = $_SESSION['current_order']['table_number'];
+
+// Keep MySQLi for displaying menu products.
 include_once __DIR__ . '/../connection/conn.php';
 $conn = connection();
 
 function cm_e($value)
 {
   return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function cm_product_image(string $storedPic): string
+{
+    $storedPic = str_replace('\\', '/', trim($storedPic));
+    $storedPic = ltrim($storedPic, '/');
+
+    if ($storedPic === '' || str_contains($storedPic, '..')) {
+        return '../admin/img/admin.png';
+    }
+
+    $projectRoot = realpath(__DIR__ . '/..');
+    if ($projectRoot === false) {
+        return '../admin/img/admin.png';
+    }
+
+    $candidates = [];
+
+    if (str_starts_with($storedPic, 'assets/')) {
+        $candidates[] = [$projectRoot . '/' . $storedPic, $storedPic];
+    } elseif (str_starts_with($storedPic, 'admin/img/')) {
+        $candidates[] = [$projectRoot . '/' . $storedPic, $storedPic];
+    } else {
+        $candidates[] = [$projectRoot . '/admin/img/' . $storedPic, 'admin/img/' . $storedPic];
+        $candidates[] = [$projectRoot . '/assets/' . $storedPic, 'assets/' . $storedPic];
+    }
+
+    foreach ($candidates as [$filePath, $urlPath]) {
+        $realFile = realpath($filePath);
+        if ($realFile !== false && is_file($realFile)) {
+            $url = implode('/', array_map(
+                'rawurlencode',
+                explode('/', $urlPath)
+            ));
+            return '../' . $url;
+        }
+    }
+
+    return '../admin/img/admin.png';
 }
 
 // TODO (BACKEND): replace with the validated order from the database (see 3 and 4).
@@ -90,6 +147,10 @@ $products = $conn->query($sql) or die($conn->error);
 
 <body class="cm-body">
 
+<input type="hidden"
+       id="cm-csrf"
+       value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+
   <div class="cm">
 
     <!-- Top bar: white background, does not scroll -->
@@ -120,10 +181,8 @@ $products = $conn->query($sql) or die($conn->error);
         <ul class="cm-grid" role="list">
           <?php while ($p = $products->fetch_assoc()): ?>
             <?php
-              $pic = !empty($p['product_pic'])
-                ? '../admin/img/' . rawurlencode($p['product_pic'])
-                : '../img/admin.png';
-            ?>
+        $pic = cm_product_image((string)($p['product_pic'] ?? ''));
+    ?>
             <li class="cm-item"
                 data-id="<?php echo cm_e($p['id']); ?>"
                 data-title="<?php echo cm_e($p['product_name']); ?>"
@@ -157,7 +216,13 @@ $products = $conn->query($sql) or die($conn->error);
           <span class="cm-due__amount" id="cm-total">&#8369;0.00</span>
         </p>
         <!-- BACKEND TODO: see 6 -->
-        <button type="button" class="cm-checkout" id="cm-checkout" disabled>Check Out</button>
+        <button
+    type="button"
+    class="cm-checkout"
+    id="cm-checkout"
+    disabled>
+    Check Out
+  </button>
       </div>
     </aside>
 
@@ -291,9 +356,60 @@ $products = $conn->query($sql) or die($conn->error);
       });
 
       // Check Out. BACKEND TODO (6): replace with the real checkout.
-      checkoutBtn.addEventListener('click', function () {
-        console.table(cart);
-      });
+     
+checkoutBtn.addEventListener('click', async function () {
+
+if (cart.length === 0) {
+    alert('Your cart is empty.');
+    return;
+}
+
+const csrf = document.getElementById('cm-csrf').value;
+
+// Send only product IDs and quantities.
+// The PHP handler will retrieve the actual prices.
+const items = cart.map(function (item) {
+    return {
+        id: Number(item.id),
+        qty: Number(item.qty)
+    };
+});
+
+const formData = new URLSearchParams();
+formData.append('csrf', csrf);
+formData.append('items', JSON.stringify(items));
+
+checkoutBtn.disabled = true;
+checkoutBtn.textContent = 'Saving...';
+
+try {
+    const response = await fetch('cashier_save_order.php', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: formData.toString()
+    });
+
+    const result = await response.json();
+
+    if (result.success) {
+        window.location.href = result.redirect;
+        return;
+    }
+
+    alert(result.message);
+
+} catch (error) {
+    console.error('Checkout error:', error);
+    alert('Unable to save your order. Please try again.');
+
+} finally {
+    checkoutBtn.disabled = false;
+    checkoutBtn.textContent = 'Check Out';
+}
+});
+
 
       render();
     })();
