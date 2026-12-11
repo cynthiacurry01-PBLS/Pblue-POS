@@ -7,6 +7,10 @@ require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
 // 1. SESSION GUARD
 require_cashier_login();
 
+// Never serve this page from the browser cache, so the Back button always shows live table status.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
 $cashier     = $_SESSION['cashier'];
 $cashierName = trim((string)$cashier['name']) !== '' ? (string)$cashier['name'] : (string)$cashier['username'];
 $initialCash = number_format((float)$cashier['initial_cash'], 2);
@@ -377,6 +381,10 @@ function render_grid(array $rows): void
           .catch(function () { /* offline: try again next tick */ });
       }
       setInterval(refresh, 10000);
+      // Coming back with the browser's Back button restores an old copy of the page: reload it.
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) { window.location.reload(); }
+      });
     })();
   </script>
 </body>

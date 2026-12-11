@@ -16,7 +16,9 @@ const CC_ORDER_PENDING   = 1;
 const CC_ORDER_COMPLETED = 2;
 const CC_ORDER_CANCELLED = 3;
 
-const CC_DEBUG = false;
+// TEMPORARY: while true, save errors show the real database message on screen.
+// Set to false once everything works (it can expose table/column names).
+const CC_DEBUG = true;
 
 const CC_MAX_QTY = 50;
 const CC_VAT_RATE = 0.12;
