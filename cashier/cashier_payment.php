@@ -1,45 +1,258 @@
 <?php
-/* TODO (BACKEND TEAM) - cashier/cashier_payment.php  (Payment + receipt preview)
-   ---------------------------------------------------------------------
-   Opened from the "Process Payment" button on cashier_vieworder.php.
-   This page is FRONTEND-ONLY for now: the receipt content is SAMPLE data and
-   the Confirm Amount / Print / Complete Order behavior is a browser preview.
+declare(strict_types=1);
 
-   1. SESSION GUARD: at the very top, session_start() and require a valid
-      CASHIER session. If missing or wrong role, redirect to cashier_login.php
-      and exit.
-   2. LOAD THE ORDER: the Process Payment link on cashier_vieworder.php has no
-      order id yet. Add ?order=ID to it, then here validate it (whole number),
-      load the order with a prepared statement, and only continue while it is
-      PENDING. Otherwise redirect to cashier_vieworders.php.
-   3. RECEIPT DATA (everything inside .rcpt): shop name, DATE/TIME of payment
-      (the sample is filled with the device clock by the script below; the
-      server must set the real time), table code, staff name (from the
-      session), customer name (from the Information popup), order type, one
-      <tr> per order line, Total Amount, VAT, Total Price. Escape every value
-      with htmlspecialchars().
-   4. TOTALS: calculate on the SERVER from the prices in the database. The
-      design's sample numbers did not add up, so the sample uses Total Amount
-      1,082.40 + VAT 147.60 = 1,230.00 (same as the Order Details page).
-      Confirm the real VAT rule with the owner/accountant. data-total on
-      <article class="rcpt"> is a SAMPLE value used only by the preview math;
-      replace it with the server's total (never trust a browser value).
-   5. CASH + CHANGE: "Confirm Amount" only checks, in the browser, that cash is
-      at least the total and shows the change on the receipt. When the order
-      is completed the SERVER must check again that cash >= total, calculate
-      the change itself, and save cash, change and payment time with the order.
-      Decide: cash only, or also card / e-wallet? partial payments? Work in
-      whole centavos to avoid rounding errors.
-   6. COMPLETE ORDER: it only navigates to cashier_vieworders.php, so NOTHING
-      is saved yet. Replace it with a real POST + CSRF token that marks the
-      order Completed/Paid, frees the table, and saves the payment. Block
-      double-clicks and page refreshes so a customer can never be charged
-      twice.
-   7. PRINT: uses the browser print dialog and prints ONLY the receipt (print
-      styles). Replace with the receipt/thermal printer flow if you use one.
-      Decide whether a receipt may be reprinted later.
-   8. BACK: goes to cashier_vieworder.php (add ?order=ID).
+/* cashier/cashier_payment.php  (Payment + receipt preview)
+   Opened from "Process Payment" on cashier_orderdetails.php?order=ORDER_NUMBER
+
+   Uses the same includes and helpers as cashier_vieworders.php:
+     db.php ($pdo), auth.php (require_cashier_login, csrf_token),
+     cashier_common.php (e, cc_cashier_name, cc_status_info).
+
+   Tables: orderlist, customer_visit, tablenums, and the NEW `payment` table
+   (create it with payment_table.sql).
+
+   "?order=" is orderlist.order_number (one order can have several rows).
 */
+
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/db.php';
+require_once __DIR__ . '/../bootstrap-4.0.0/_includes/auth.php';
+require_once __DIR__ . '/cashier_common.php';
+
+/* ---------- (1) Session guard (same as the other cashier pages) ---------- */
+require_cashier_login();
+
+$cashier   = $_SESSION['cashier'];
+$cashierId = (int)$cashier['id'];
+$staffName = cc_cashier_name($cashier);
+
+/* ---------- Settings ---------- */
+const SHOP_TZ         = 'Asia/Manila';
+const TABLE_FREE      = 'available';  // tablenums.status when a table is free
+const OWN_ORDERS_ONLY = true;         // same rule as cashier_vieworders.php
+const VAT_PERCENT     = 12;
+/* VAT rule. TODO: confirm with the owner/accountant.
+   'inclusive': prices already include VAT -> VAT = total x 12/112 (matches the Order Details page)
+   'sample'   : VAT = total x 12% (the design's sample math) */
+const VAT_RULE        = 'inclusive';
+
+date_default_timezone_set(SHOP_TZ);
+
+/* ---------- Helpers ---------- */
+function peso_html(int $cents): string
+{
+    return '&#8369;' . number_format($cents / 100, 2);
+}
+function cents_to_dec(int $cents): string
+{
+    return intdiv($cents, 100) . '.' . str_pad((string)($cents % 100), 2, '0', STR_PAD_LEFT);
+}
+function redirect(string $url): void
+{
+    header('Location: ' . $url);
+    exit;
+}
+
+/* Status numbers come from cc_status_info() in cashier_common.php, so this page
+   always agrees with the Order History page. */
+function stat_class(int $stat): string
+{
+    return (string)cc_status_info($stat)[0];
+}
+function stat_for_class(string $class): int
+{
+    for ($i = 0; $i <= 9; $i++) {
+        if (stat_class($i) === $class) {
+            return $i;
+        }
+    }
+    throw new RuntimeException('No order_stat maps to the status class "' . $class . '"');
+}
+
+/* "1500", "1,500.5", "₱1500.50" -> centavos, without floats. Null if invalid. */
+function parse_pesos_to_cents(string $raw): ?int
+{
+    $raw = preg_replace('/[\x{20B1},\s]/u', '', $raw);
+    if (!preg_match('/^(\d{1,9})(?:\.(\d{1,2}))?$/', $raw, $m)) {
+        return null;
+    }
+    $cents = (int)$m[1] * 100 + (int)str_pad($m[2] ?? '0', 2, '0');
+    return $cents > 0 ? $cents : null;
+}
+
+/* (4) [amount before VAT, VAT] in centavos. */
+function split_vat(int $totalCents): array
+{
+    if (VAT_RULE === 'sample') {
+        $vat = intdiv($totalCents * VAT_PERCENT * 2 + 100, 200);
+    } else {
+        $vat = intdiv($totalCents * VAT_PERCENT * 2 + (100 + VAT_PERCENT), 2 * (100 + VAT_PERCENT));
+    }
+    return [$totalCents - $vat, $vat];
+}
+
+/* All orderlist rows of one order (optionally locked for the payment transaction). */
+function load_lines(PDO $pdo, string $orderNo, bool $lock): array
+{
+    $sql = 'SELECT id, table_number, order_details, order_quantity, order_stat, order_option,
+                   CAST(ROUND(total_price * 100) AS SIGNED) AS line_cents
+              FROM orderlist
+             WHERE order_number = ?
+             ORDER BY id' . ($lock ? ' FOR UPDATE' : '');
+    $st = $pdo->prepare($sql);
+    $st->execute([$orderNo]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+function all_pending(array $lines): bool
+{
+    if (!$lines) {
+        return false;
+    }
+    foreach ($lines as $l) {
+        if (stat_class((int)$l['order_stat']) !== 'pending') {
+            return false;
+        }
+    }
+    return true;
+}
+function sum_cents(array $lines): int
+{
+    $t = 0;
+    foreach ($lines as $l) {
+        $t += (int)$l['line_cents'];
+    }
+    return $t;
+}
+
+/* The visit row (customer, table, cashier) for this order. */
+function load_visit(PDO $pdo, string $orderNo): array
+{
+    $st = $pdo->prepare(
+        'SELECT cv.cust_name, cv.cashier_id, cv.table_number, t.code
+           FROM customer_visit cv
+           LEFT JOIN tablenums t ON t.table_number = cv.table_number
+          WHERE cv.order_number = ?'
+    );
+    $st->execute([$orderNo]);
+    return $st->fetch(PDO::FETCH_ASSOC) ?: [];
+}
+function owns_order(array $visit, int $cashierId): bool
+{
+    return !OWN_ORDERS_ONLY || (isset($visit['cashier_id']) && (int)$visit['cashier_id'] === $cashierId);
+}
+
+/* ---------- (2) Which order? ---------- */
+$orderNo = (string)($_POST['order'] ?? $_GET['order'] ?? '');
+if (!preg_match('/^[A-Za-z0-9_-]{1,20}$/', $orderNo)) {
+    redirect('cashier_vieworders.php');
+}
+$detailsUrl = 'cashier_orderdetails.php?order=' . rawurlencode($orderNo);
+$csrf       = csrf_token();
+
+/* ---------- (5, 6) Complete Order (POST) ---------- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals($csrf, (string)($_POST['csrf'] ?? ''))) {
+        http_response_code(403);
+        exit('Invalid request. Please go back and try again.');
+    }
+
+    $back      = 'cashier_payment.php?order=' . rawurlencode($orderNo);
+    $cashCents = parse_pesos_to_cents((string)($_POST['cash_received'] ?? ''));
+    if ($cashCents === null) {
+        $_SESSION['pay_error'] = 'Enter the amount received, for example 1500 or 1500.50.';
+        redirect($back);
+    }
+
+    try {
+        $paidStat = stat_for_class('completed');
+
+        $pdo->beginTransaction();
+
+        // Lock this order's rows so two clicks / two tabs can't both pay it.
+        $lines = load_lines($pdo, $orderNo, true);
+        $visit = load_visit($pdo, $orderNo);
+        if (!all_pending($lines) || !owns_order($visit, $cashierId)) {
+            $pdo->rollBack();
+            redirect('cashier_vieworders.php');
+        }
+
+        // Total recalculated from the database. Never from the browser.
+        $totalCents = sum_cents($lines);
+        if ($totalCents <= 0) {
+            $pdo->rollBack();
+            $_SESSION['pay_error'] = 'This order has nothing to charge.';
+            redirect($back);
+        }
+        if ($cashCents < $totalCents) {
+            $pdo->rollBack();
+            $_SESSION['pay_error'] = 'Amount is less than the total due (PHP ' . number_format($totalCents / 100, 2) . ').';
+            redirect($back);
+        }
+
+        [, $vatCents] = split_vat($totalCents);
+        $changeCents  = $cashCents - $totalCents;
+        $paidAt       = (new DateTime('now', new DateTimeZone(SHOP_TZ)))->format('Y-m-d H:i:s');
+
+        // Save the payment (UNIQUE(order_number) is a second guard against double charging).
+        $ins = $pdo->prepare(
+            'INSERT INTO payment (order_number, total_amount, vat_amount, cash_received, change_amount, paid_at, cashier_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        $ins->execute([
+            $orderNo, cents_to_dec($totalCents), cents_to_dec($vatCents),
+            cents_to_dec($cashCents), cents_to_dec($changeCents),
+            $paidAt, $cashierId,
+        ]);
+
+        // Mark the order completed.
+        $up = $pdo->prepare('UPDATE orderlist SET order_stat = ? WHERE order_number = ?');
+        $up->execute([$paidStat, $orderNo]);
+
+        // Free the table.
+        if (isset($visit['table_number'])) {
+            $tb = $pdo->prepare('UPDATE tablenums SET status = ? WHERE table_number = ?');
+            $tb->execute([TABLE_FREE, (int)$visit['table_number']]);
+        }
+
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($ex instanceof PDOException && (string)$ex->getCode() === '23000') {   // already has a payment row
+            redirect('cashier_vieworders.php');
+        }
+        error_log('cashier_payment failed: ' . $ex->getMessage());
+        $_SESSION['pay_error'] = 'Could not save the payment. Nothing was charged. Please try again.';
+        redirect($back);
+    }
+
+    // Post/Redirect/Get: refreshing can't re-send the payment.
+    // ?new= makes the Order History page highlight this order.
+    redirect('cashier_vieworders.php?new=' . rawurlencode($orderNo));
+}
+
+/* ---------- GET: data for the receipt preview ---------- */
+$lines = load_lines($pdo, $orderNo, false);
+$visit = load_visit($pdo, $orderNo);
+if (!all_pending($lines) || !owns_order($visit, $cashierId)) {
+    redirect('cashier_vieworders.php');
+}
+
+$totalCents = sum_cents($lines);
+if ($totalCents <= 0) {
+    redirect($detailsUrl);
+}
+[$netCents, $vatCents] = split_vat($totalCents);
+
+$tableLabel   = ($visit['code'] ?? '') !== '' ? $visit['code'] : $lines[0]['table_number'];
+$customerName = $visit['cust_name'] ?? '';
+$orderType    = $lines[0]['order_option'];
+
+$nowObj = new DateTime('now', new DateTimeZone(SHOP_TZ));
+$when   = $nowObj->format('m/d/Y') . '&nbsp;&nbsp;' . $nowObj->format('g:i A');
+
+$payError = $_SESSION['pay_error'] ?? '';
+unset($_SESSION['pay_error']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -66,8 +279,7 @@
   <div class="pay">
 
     <header class="pay-top">
-      <!-- BACKEND TODO (8): add ?order=ID -->
-      <a class="pay-back" href="cashier_orderdetails.php">
+      <a class="pay-back" href="<?= e($detailsUrl) ?>">
         <svg aria-hidden="true" focusable="false"><use href="#icon-chevron-left"></use></svg>
         Back
       </a>
@@ -76,15 +288,17 @@
     <main class="pay-main">
       <h1 class="pay-vh">Payment</h1>
 
-      <!-- Left: amount received -->
-      <!-- BACKEND TODO (5): this form is a BROWSER PREVIEW only (the script at the
-           bottom stops it from submitting). The real payment is saved by the
-           Complete Order handler. -->
+      <?php if ($payError !== ''): ?>
+        <p class="pay-error" role="alert"><?= e($payError) ?></p>
+      <?php endif; ?>
+
+      <!-- Left: amount received. Browser preview only; the real payment is saved
+           by the Complete Order form below. -->
       <form class="pay-form" id="pay-form" method="post" action="" novalidate>
         <label class="pay-label" for="pay-cash">Input Customer Payment <span class="pay-vh">(in pesos)</span></label>
         <div class="pay-input">
           <span class="pay-input__sign" aria-hidden="true">&#8369;</span>
-          <input class="pay-input__field" type="text" id="pay-cash" name="cash_received"
+          <input class="pay-input__field" type="text" id="pay-cash"
                  inputmode="decimal" autocomplete="off" placeholder="0.00"
                  aria-describedby="pay-error">
         </div>
@@ -93,11 +307,17 @@
         <p class="pay-vh" id="pay-status" role="status"></p>
       </form>
 
+      <!-- Real submit: the server re-checks everything. -->
+      <form id="complete-form" method="post" action="cashier_payment.php?order=<?= e(rawurlencode($orderNo)) ?>">
+        <input type="hidden" name="csrf" value="<?= e($csrf) ?>">
+        <input type="hidden" name="order" value="<?= e($orderNo) ?>">
+        <input type="hidden" name="cash_received" id="complete-cash" value="">
+      </form>
+
       <!-- Right: receipt preview -->
       <div class="pay-receipt-wrap">
-        <!-- BACKEND TODO (3, 4): every value in this receipt is SAMPLE data.
-             data-total is a SAMPLE total used only by the preview math. -->
-        <article class="rcpt" id="rcpt" aria-label="Receipt preview" data-total="1230.00">
+        <!-- data-total-cents is used only by the browser preview math. -->
+        <article class="rcpt" id="rcpt" aria-label="Receipt preview" data-total-cents="<?= (int)$totalCents ?>">
           <header class="rcpt__head">
             <span class="rcpt__logo">
               <img src="../assets/00_Branding_extra/Cynthia_Curry_Logo.png" alt="Cynthia Curry Japanese Cuisine">
@@ -105,14 +325,13 @@
             <h2 class="rcpt__shop">Pacific Blue<br>Cynthia Curry</h2>
           </header>
 
-          <!-- BACKEND TODO (3): the server sets the real payment date/time -->
-          <p class="rcpt__when" id="rcpt-when">12/25/2027&nbsp;&nbsp;8:00 PM</p>
+          <p class="rcpt__when" id="rcpt-when"><?= $when ?></p>
 
           <dl class="rcpt__info">
-            <div><dt>Table:</dt><dd>UP - T1</dd></div>
-            <div><dt>Staff Name:</dt><dd>Poks Perez</dd></div>
-            <div><dt>Customer Name:</dt><dd>Jomari</dd></div>
-            <div><dt>Order Type:</dt><dd>Dine-in</dd></div>
+            <div><dt>Table:</dt><dd><?= e($tableLabel) ?></dd></div>
+            <div><dt>Staff Name:</dt><dd><?= e($staffName) ?></dd></div>
+            <div><dt>Customer Name:</dt><dd><?= e($customerName) ?></dd></div>
+            <div><dt>Order Type:</dt><dd><?= e($orderType) ?></dd></div>
           </dl>
 
           <h3 class="rcpt__sub">Order Details:</h3>
@@ -126,33 +345,20 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Longganisa Curry</td>
-                <td class="c-qty">1</td>
-                <td class="c-price">&#8369;220.00</td>
-              </tr>
-              <tr>
-                <td>Liempo Curry</td>
-                <td class="c-qty">1</td>
-                <td class="c-price">&#8369;280.00</td>
-              </tr>
-              <tr>
-                <td>Salmon Nabe</td>
-                <td class="c-qty">1</td>
-                <td class="c-price">&#8369;380.00</td>
-              </tr>
-              <tr>
-                <td>Miduzaki</td>
-                <td class="c-qty">1</td>
-                <td class="c-price">&#8369;350.00</td>
-              </tr>
+              <?php foreach ($lines as $l): ?>
+                <tr>
+                  <td><?= e($l['order_details']) ?></td>
+                  <td class="c-qty"><?= (int)$l['order_quantity'] ?></td>
+                  <td class="c-price"><?= peso_html((int)$l['line_cents']) ?></td>
+                </tr>
+              <?php endforeach; ?>
             </tbody>
           </table>
 
           <dl class="rcpt__sum">
-            <div><dt>Total Amount:</dt><dd>&#8369;1,082.40</dd></div>
-            <div class="is-rule"><dt>Tax (12% VAT):</dt><dd>&#8369;147.60</dd></div>
-            <div class="is-rule is-total"><dt>Total Price:</dt><dd>&#8369;1,230.00</dd></div>
+            <div><dt>Total Amount:</dt><dd><?= peso_html($netCents) ?></dd></div>
+            <div class="is-rule"><dt>Tax (<?= (int)VAT_PERCENT ?>% VAT):</dt><dd><?= peso_html($vatCents) ?></dd></div>
+            <div class="is-rule is-total"><dt>Total Price:</dt><dd><?= peso_html($totalCents) ?></dd></div>
           </dl>
 
           <!-- Filled in by the Confirm Amount preview -->
@@ -167,10 +373,8 @@
 
       <!-- Bottom-left actions (off until an amount is confirmed) -->
       <div class="pay-actions">
-        <!-- BACKEND TODO (7): browser print for now -->
         <button type="button" class="pay-btn pay-big pay-big--ghost" id="pay-print" disabled>Print</button>
-        <!-- BACKEND TODO (6): only navigates for now; nothing is saved -->
-        <button type="button" class="pay-btn pay-big pay-big--solid" id="pay-complete" disabled>Complete Order</button>
+        <button type="submit" form="complete-form" class="pay-btn pay-big pay-big--solid" id="pay-complete" disabled>Complete Order</button>
       </div>
     </main>
   </div>
@@ -186,9 +390,12 @@
       var changeEl = document.getElementById('rcpt-change');
       var printBtn = document.getElementById('pay-print');
       var completeBtn = document.getElementById('pay-complete');
+      var completeForm = document.getElementById('complete-form');
+      var completeCash = document.getElementById('complete-cash');
 
-      // Work in whole centavos to avoid rounding errors
-      var totalCents = Math.round(parseFloat(rcpt.getAttribute('data-total')) * 100);
+      // Preview only. The server recalculates the total and re-checks the cash.
+      var totalCents = parseInt(rcpt.getAttribute('data-total-cents'), 10);
+      var submitting = false;
 
       function peso(cents) {
         return '\u20B1' + (cents / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -205,18 +412,14 @@
       }
       function setConfirmed(on) {
         printBtn.disabled = !on;
-        completeBtn.disabled = !on;
+        completeBtn.disabled = !on || submitting;
       }
       function resetReceipt() {
         cashEl.textContent = peso(0);
         changeEl.textContent = peso(0);
+        completeCash.value = '';
         setConfirmed(false);
       }
-
-      // Receipt date/time (device clock for the preview)
-      var now = new Date();
-      document.getElementById('rcpt-when').textContent =
-        now.toLocaleDateString('en-US') + '\u00A0\u00A0' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
       // Changing the amount after confirming switches everything off again,
       // so the receipt can never show a different amount than the input.
@@ -243,15 +446,26 @@
         }
         cashEl.textContent = peso(cashCents);
         changeEl.textContent = peso(cashCents - totalCents);
+        completeCash.value = raw;
         setConfirmed(true);
         status.textContent = 'Amount confirmed. Cash ' + peso(cashCents) + ', change ' + peso(cashCents - totalCents) + '.';
       });
 
-      // BACKEND TODO (7): replace with the receipt printer flow if you use one
+      // Browser print dialog; print styles show only the receipt.
       printBtn.addEventListener('click', function () { window.print(); });
 
-      // BACKEND TODO (6): nothing is saved. Replace with the real "complete order" request.
-      completeBtn.addEventListener('click', function () { window.location.href = 'cashier_vieworders.php'; });
+      // Block double-clicks. (The server also locks the order and the payment table
+      // has a UNIQUE order_number, so a second charge is impossible anyway.)
+      completeForm.addEventListener('submit', function (e) {
+        if (submitting || !completeCash.value) {
+          e.preventDefault();
+          return;
+        }
+        submitting = true;
+        completeBtn.disabled = true;
+        printBtn.disabled = true;
+        input.readOnly = true;
+      });
     })();
   </script>
 </body>
